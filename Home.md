@@ -1,1 +1,45 @@
-Welcome to the caddy-proxy-manager wiki!
+# Caddy Proxy Manager Wiki
+
+Documentation for installing, configuring, and using Caddy Proxy Manager.
+
+## Getting Started
+
+- **[[Installation Guide]]** - Set up Caddy Proxy Manager with Docker
+- **[[Environment Variables Reference]]** - All 27 configuration variables explained
+- **[[Security Configuration]]** - Secure your production deployment
+
+## Configuration
+
+- **[[OAuth Authentication Setup]]** - Add SSO with Authentik, Keycloak, Auth0, etc.
+- **[[Certificate Management]]** - Let's Encrypt ACME and custom certificates
+- **[[Cloudflare DNS Configuration]]** - Get wildcard certificates with DNS-01
+- **[[Rootless Docker Operation]]** - Run containers as non-root users
+
+## Using Caddy Proxy Manager
+
+- **[[Feature Guide Proxy Hosts]]** - Set up reverse proxies
+- **[[Feature Guide Redirects Access Lists]]** - HTTP redirects, maintenance pages, and basic auth
+
+## When Things Go Wrong
+
+- **[[Troubleshooting]]** - Fix common issues
+- **[[Contributing Development]]** - Build and develop locally
+
+## Common Tasks
+
+- [Install Caddy Proxy Manager](Installation-Guide)
+- [Configure environment variables](Environment-Variables-Reference)
+- [Set up OAuth authentication](OAuth-Authentication-Setup)
+- [Configure Cloudflare DNS-01](Cloudflare-DNS-Configuration)
+- [Troubleshoot issues](Troubleshooting)
+
+## External Links
+
+- [Main Repository](https://github.com/fuomag9/caddy-proxy-manager)
+- [Report Issues](https://github.com/fuomag9/caddy-proxy-manager/issues)
+- [GitHub Discussions](https://github.com/fuomag9/caddy-proxy-manager/discussions)
+- [Caddy Server Documentation](https://caddyserver.com/docs/)
+
+---
+
+**Need help?** Check [Troubleshooting](Troubleshooting) or [open an issue](https://github.com/fuomag9/caddy-proxy-manager/issues).

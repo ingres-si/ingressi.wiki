@@ -1,0 +1,1201 @@
+# Environment Variables Reference
+
+All 27 configuration variables for Caddy Proxy Manager, including the ones you actually need to set and the ones that just work out of the box.
+
+## Table of Contents
+
+1. [Required Security Variables](#required-security-variables)
+2. [Application Configuration](#application-configuration)
+3. [OAuth2/OIDC Authentication](#oauth2oidc-authentication)
+4. [Rate Limiting](#rate-limiting)
+5. [Rootless Docker Operation](#rootless-docker-operation)
+6. [Internal/Build Variables](#internalbuild-variables)
+7. [Database-Persisted Settings](#database-persisted-settings)
+8. [Environment Variable Checklist](#environment-variable-checklist)
+9. [Troubleshooting](#troubleshooting-1)
+
+---
+
+## Required Security Variables
+
+The app won't start in production without these three variables set correctly.
+
+### SESSION_SECRET
+
+Encryption key for session cookies and JWT tokens. **Required in production, minimum 32 characters.**
+
+In production, the app checks that this is at least 32 characters and not a placeholder like "change-me-in-production". Each deployment needs its own unique secret.
+
+Generate one:
+```bash
+openssl rand -base64 32
+```
+
+Example:
+```bash
+SESSION_SECRET="k8j3h2g4f5d6s7a8w9e0r1t2y3u4i5o6p7a8s9d0f1g2h3j4k5"
+```
+
+**Important:** Changing this logs out all users immediately. Never commit it to version control.
+
+Development mode uses a default value (which is obviously insecure).
+
+---
+
+### ADMIN_USERNAME
+
+Username for administrator login. **Required.**
+
+Can be anything you want. The default is "admin" which works fine (only in development mode does it allow the insecure "admin" default).
+
+Example:
+```bash
+ADMIN_USERNAME="admin"
+```
+
+Currently single-user only. RBAC is on the roadmap.
+
+---
+
+### ADMIN_PASSWORD
+
+Password for administrator login. **Required, 12+ characters in production.**
+
+Production enforces:
+- At least 12 characters
+- Uppercase (A-Z), lowercase (a-z), numbers (0-9), and special characters (!@#$%^&*)
+- Can't be the default "admin"
+
+Example:
+```bash
+ADMIN_PASSWORD="MySecure-P@ssw0rd2024!"
+```
+
+The app checks this at startup and refuses to start if it doesn't meet requirements. The password is hashed with bcrypt before storing in the database.
+
+You can change it later from the profile page.
+
+---
+
+## Application Configuration
+
+### BASE_URL
+
+**Description:** Public-facing base URL of the application for external access.
+
+| Property | Value |
+|----------|-------|
+| **Type** | String (URL) |
+| **Required** | No |
+| **Default** | `http://localhost:3000` |
+| **Environment** | All |
+
+**Usage:**
+- OAuth redirect URIs
+- Email links (future feature)
+- CORS configuration
+- NextAuth URL configuration
+
+**Example:**
+```bash
+BASE_URL="https://proxy.example.com"
+BASE_URL="http://192.168.1.100:3000"
+```
+
+**Validation:** None
+
+**Related Variables:**
+- `OAUTH_AUTHORIZATION_URL` - OAuth redirects use this base
+- Automatically sets `NEXTAUTH_URL` internally
+
+**Notes:**
+- Include protocol (http:// or https://)
+- No trailing slash
+- Must match external access URL for OAuth to work correctly
+- Used for generating absolute URLs in the application
+
+**Source:** `src/lib/config.ts:154`, `docker-compose.yml:30`, `docker-compose.yml:37`
+
+---
+
+### CADDY_API_URL
+
+**Description:** Caddy Admin API endpoint for configuration management.
+
+| Property | Value |
+|----------|-------|
+| **Type** | String (URL) |
+| **Required** | No |
+| **Default** | Production: `http://caddy:2019`<br/>Development: `http://localhost:2019` |
+| **Environment** | All |
+
+**Usage:**
+- Caddy configuration updates
+- Certificate management
+- Health checks
+- Proxy host management
+
+**Example:**
+```bash
+# Docker Compose (default - uses service name)
+CADDY_API_URL="http://caddy:2019"
+
+# Custom Caddy instance
+CADDY_API_URL="http://192.168.1.50:2019"
+
+# Different port
+CADDY_API_URL="http://caddy:3000"
+```
+
+**Validation:** None
+
+**Related Variables:** None
+
+**Notes:**
+- Port 2019 is Caddy's admin API (not public HTTP)
+- Should NOT be exposed to public internet
+- Must be accessible from web container
+- Used for JSON API calls to configure Caddy
+- Health check: `GET /config/`
+
+**Source:** `src/lib/config.ts:8`, `src/lib/config.ts:153`, `docker-compose.yml:27`
+
+---
+
+### DATABASE_URL
+
+**Description:** SQLite database connection string.
+
+| Property | Value |
+|----------|-------|
+| **Type** | String (file:// URL) |
+| **Required** | No |
+| **Default** | `file:/app/data/caddy-proxy-manager.db` |
+| **Environment** | All |
+
+**Usage:**
+- Drizzle ORM connection
+- Database initialization
+- Migrations
+
+**Example:**
+```bash
+DATABASE_URL="file:/app/data/caddy-proxy-manager.db"
+DATABASE_URL="file:/custom/path/database.db"
+DATABASE_URL="file:./data/caddy-proxy-manager.db"  # Relative path
+```
+
+**Validation:** None
+
+**Related Variables:** DATABASE_PATH
+
+**Notes:**
+- Only SQLite supported currently
+- File path must be writable
+- Docker volume recommended for persistence
+- Format: `file:` prefix followed by path
+- Can use relative or absolute paths
+
+**Source:** `src/lib/db.ts`, `docker-compose.yml:34`, `drizzle.config.ts`
+
+---
+
+### DATABASE_PATH
+
+**Description:** File system path to SQLite database (alternative to DATABASE_URL).
+
+| Property | Value |
+|----------|-------|
+| **Type** | String (file path) |
+| **Required** | No |
+| **Default** | `/app/data/caddy-proxy-manager.db` (Docker) |
+| **Environment** | All |
+
+**Usage:**
+- Fallback if DATABASE_URL not set
+- Direct file path specification
+- Database file location
+
+**Example:**
+```bash
+DATABASE_PATH="/app/data/caddy-proxy-manager.db"
+DATABASE_PATH="/custom/data/db.sqlite"
+```
+
+**Validation:** None
+
+**Related Variables:** DATABASE_URL (takes precedence if both set)
+
+**Notes:**
+- DATABASE_URL takes precedence if both are set
+- Must be absolute path in Docker containers
+- Directory must exist and be writable
+- Used in entrypoint scripts and DB initialization
+
+**Source:** `docker-compose.yml:33`, `docker/web/entrypoint.sh`
+
+---
+
+### CERTS_DIRECTORY
+
+**Description:** Directory for storing custom certificate files.
+
+| Property | Value |
+|----------|-------|
+| **Type** | String (directory path) |
+| **Required** | No |
+| **Default** | `./data/certs` (relative to working directory) |
+| **Environment** | All |
+
+**Usage:**
+- Custom certificate imports
+- Certificate file storage
+- Private key storage
+
+**Example:**
+```bash
+CERTS_DIRECTORY="/app/data/certs"
+CERTS_DIRECTORY="/custom/cert/path"
+```
+
+**Validation:** None
+
+**Related Variables:** None
+
+**Notes:**
+- Directory must be writable
+- Private keys stored unencrypted (security consideration)
+- Separate from Caddy's automatic ACME certificates
+- Permissions set to 0o700 (owner read/write/execute only)
+- Created automatically if doesn't exist
+
+**Source:** `src/lib/caddy.ts`
+
+---
+
+## OAuth2/OIDC Authentication
+
+OAuth2/OIDC enables single sign-on with identity providers like Authentik, Keycloak, Auth0, etc.
+
+### OAUTH_ENABLED
+
+**Description:** Enable OAuth2/OIDC authentication.
+
+| Property | Value |
+|----------|-------|
+| **Type** | Boolean |
+| **Required** | No |
+| **Default** | `false` |
+| **Environment** | All |
+
+**Example:**
+```bash
+OAUTH_ENABLED=true
+OAUTH_ENABLED=false
+```
+
+**Validation:** Must be "true" or "false" (case-sensitive)
+
+**Related Variables:** All OAUTH_* variables
+
+**Notes:**
+- OAuth login appears alongside credentials when enabled
+- Requires all OAuth credentials to be configured
+- Does not disable password authentication
+- Setting to "true" requires OAUTH_CLIENT_ID, OAUTH_CLIENT_SECRET, and OAUTH_ISSUER
+
+**Source:** `src/lib/config.ts:162`, `docker-compose.yml:46`
+
+---
+
+### OAUTH_PROVIDER_NAME
+
+**Description:** Display name for OAuth provider on login page.
+
+| Property | Value |
+|----------|-------|
+| **Type** | String |
+| **Required** | No |
+| **Default** | `OAuth2` |
+| **Environment** | All |
+
+**Example:**
+```bash
+OAUTH_PROVIDER_NAME="Authentik"
+OAUTH_PROVIDER_NAME="Keycloak"
+OAUTH_PROVIDER_NAME="Company SSO"
+```
+
+**Validation:** None
+
+**Related Variables:** OAUTH_ENABLED
+
+**Notes:**
+- Cosmetic only, shown on login button ("Sign in with {name}")
+- Use recognizable name for your users
+- Doesn't affect OAuth functionality
+
+**Source:** `src/lib/config.ts:163`, `docker-compose.yml:47`
+
+---
+
+### OAUTH_CLIENT_ID
+
+**Description:** OAuth2 client ID from your identity provider.
+
+| Property | Value |
+|----------|-------|
+| **Type** | String |
+| **Required** | If OAUTH_ENABLED=true |
+| **Default** | None |
+| **Environment** | All |
+
+**Example:**
+```bash
+OAUTH_CLIENT_ID="caddy-proxy-manager"
+OAUTH_CLIENT_ID="1234567890abcdef"
+```
+
+**Validation:** Required if OAuth enabled
+
+**Related Variables:** OAUTH_CLIENT_SECRET, OAUTH_ENABLED
+
+**Notes:**
+- Obtain from OAuth provider configuration
+- Not sensitive (can be public in some OAuth flows)
+- Used in authorization requests
+
+**Source:** `src/lib/config.ts:164`, `docker-compose.yml:48`
+
+---
+
+### OAUTH_CLIENT_SECRET
+
+**Description:** OAuth2 client secret from your identity provider.
+
+| Property | Value |
+|----------|-------|
+| **Type** | String (secret) |
+| **Required** | If OAUTH_ENABLED=true |
+| **Default** | None |
+| **Environment** | All |
+
+**Example:**
+```bash
+OAUTH_CLIENT_SECRET="your-secret-here-abcdef1234567890"
+```
+
+**Validation:** Required if OAuth enabled
+
+**Related Variables:** OAUTH_CLIENT_ID, OAUTH_ENABLED
+
+**Notes:**
+- **SENSITIVE** - keep secure, never commit to version control
+- Obtain from OAuth provider
+- Used in token exchange
+
+**Source:** `src/lib/config.ts:165`, `docker-compose.yml:49`
+
+---
+
+### OAUTH_ISSUER
+
+**Description:** OIDC issuer URL for provider discovery.
+
+| Property | Value |
+|----------|-------|
+| **Type** | String (URL) |
+| **Required** | If OAUTH_ENABLED=true |
+| **Default** | None |
+| **Environment** | All |
+
+**Usage:**
+- OIDC discovery (auto-detects endpoints via `/.well-known/openid-configuration`)
+- Token validation
+- Provider verification
+
+**Example:**
+```bash
+# Authentik
+OAUTH_ISSUER="https://auth.example.com/application/o/caddy-proxy/"
+
+# Keycloak
+OAUTH_ISSUER="https://keycloak.example.com/realms/myrealm"
+
+# Auth0
+OAUTH_ISSUER="https://yourtenant.auth0.com/"
+```
+
+**Validation:** Required if OAuth enabled
+
+**Related Variables:**
+- OAUTH_AUTHORIZATION_URL (auto-discovered from issuer)
+- OAUTH_TOKEN_URL (auto-discovered from issuer)
+- OAUTH_USERINFO_URL (auto-discovered from issuer)
+
+**Notes:**
+- Must support OIDC discovery endpoint
+- Include trailing slash if required by provider
+- Auto-discovery preferred over manual URL configuration
+- Discovery URL: `{OAUTH_ISSUER}/.well-known/openid-configuration`
+
+**Source:** `src/lib/config.ts:166`, `docker-compose.yml:50`
+
+---
+
+### OAUTH_AUTHORIZATION_URL
+
+**Description:** Manual override for OAuth authorization endpoint.
+
+| Property | Value |
+|----------|-------|
+| **Type** | String (URL) |
+| **Required** | No (auto-discovered from issuer) |
+| **Default** | None (auto-discovered) |
+| **Environment** | All |
+
+**Usage:**
+- Override auto-discovery
+- Non-OIDC OAuth providers
+
+**Example:**
+```bash
+OAUTH_AUTHORIZATION_URL="https://auth.example.com/oauth/authorize"
+```
+
+**Validation:** None
+
+**Related Variables:** OAUTH_ISSUER
+
+**Notes:**
+- Only needed if OIDC discovery fails
+- Prefer using OAUTH_ISSUER for auto-discovery
+- Rarely needed with modern OIDC providers
+
+**Source:** `src/lib/config.ts:167`, `docker-compose.yml:51`
+
+---
+
+### OAUTH_TOKEN_URL
+
+**Description:** Manual override for OAuth token endpoint.
+
+| Property | Value |
+|----------|-------|
+| **Type** | String (URL) |
+| **Required** | No (auto-discovered from issuer) |
+| **Default** | None (auto-discovered) |
+| **Environment** | All |
+
+**Usage:**
+- Override auto-discovery
+- Non-OIDC OAuth providers
+
+**Example:**
+```bash
+OAUTH_TOKEN_URL="https://auth.example.com/oauth/token"
+```
+
+**Validation:** None
+
+**Related Variables:** OAUTH_ISSUER
+
+**Notes:**
+- Only needed if OIDC discovery fails
+- Prefer using OAUTH_ISSUER for auto-discovery
+
+**Source:** `src/lib/config.ts:168`, `docker-compose.yml:52`
+
+---
+
+### OAUTH_USERINFO_URL
+
+**Description:** Manual override for OAuth userinfo endpoint.
+
+| Property | Value |
+|----------|-------|
+| **Type** | String (URL) |
+| **Required** | No (auto-discovered from issuer) |
+| **Default** | None (auto-discovered) |
+| **Environment** | All |
+
+**Usage:**
+- Override auto-discovery
+- Fetch user profile information
+
+**Example:**
+```bash
+OAUTH_USERINFO_URL="https://auth.example.com/oauth/userinfo"
+```
+
+**Validation:** None
+
+**Related Variables:** OAUTH_ISSUER
+
+**Notes:**
+- Only needed if OIDC discovery fails
+- Prefer using OAUTH_ISSUER for auto-discovery
+
+**Source:** `src/lib/config.ts:169`, `docker-compose.yml:53`
+
+---
+
+### OAUTH_ALLOW_AUTO_LINKING
+
+**Description:** Automatically link OAuth accounts to existing users without passwords.
+
+| Property | Value |
+|----------|-------|
+| **Type** | Boolean |
+| **Required** | No |
+| **Default** | `false` |
+| **Environment** | All |
+
+**Usage:**
+- Automatic account linking
+- User convenience
+
+**Example:**
+```bash
+OAUTH_ALLOW_AUTO_LINKING=true
+OAUTH_ALLOW_AUTO_LINKING=false
+```
+
+**Validation:** Must be "true" or "false"
+
+**Related Variables:** OAUTH_ENABLED
+
+**Notes:**
+- Security consideration: enables automatic linking without confirmation
+- Users can manually link from profile page regardless of this setting
+- Only links accounts without existing passwords
+- Set to `false` for more secure manual linking
+
+**Source:** `src/lib/config.ts:170`, `docker-compose.yml:54`
+
+---
+
+## Rate Limiting
+
+Login rate limiting prevents brute force attacks by limiting failed login attempts.
+
+### LOGIN_MAX_ATTEMPTS
+
+**Description:** Maximum failed login attempts before rate limiting kicks in.
+
+| Property | Value |
+|----------|-------|
+| **Type** | Number |
+| **Required** | No |
+| **Default** | `5` |
+| **Environment** | All |
+
+**Example:**
+```bash
+LOGIN_MAX_ATTEMPTS=5
+LOGIN_MAX_ATTEMPTS=10
+LOGIN_MAX_ATTEMPTS=3  # More strict
+```
+
+**Validation:** Must be positive integer
+
+**Related Variables:**
+- LOGIN_WINDOW_MS
+- LOGIN_BLOCK_MS
+
+**Notes:**
+- In-memory tracking (not suitable for multi-instance deployments)
+- Resets after LOGIN_WINDOW_MS expires
+- Tracked per username/IP combination
+- Default: 5 attempts in 5 minutes = blocked for 15 minutes
+
+**Source:** `src/lib/rate-limit.ts:13`
+
+---
+
+### LOGIN_WINDOW_MS
+
+**Description:** Time window (milliseconds) for counting failed attempts.
+
+| Property | Value |
+|----------|-------|
+| **Type** | Number (milliseconds) |
+| **Required** | No |
+| **Default** | `300000` (5 minutes) |
+| **Environment** | All |
+
+**Example:**
+```bash
+LOGIN_WINDOW_MS=300000   # 5 minutes
+LOGIN_WINDOW_MS=600000   # 10 minutes
+LOGIN_WINDOW_MS=180000   # 3 minutes
+```
+
+**Validation:** Must be positive integer
+
+**Related Variables:**
+- LOGIN_MAX_ATTEMPTS
+- LOGIN_BLOCK_MS
+
+**Notes:**
+- Time window for counting attempts
+- After window expires, counter resets
+- Example: 5 attempts in 5 minutes (default)
+- Convert minutes to ms: `minutes * 60 * 1000`
+
+**Source:** `src/lib/rate-limit.ts:14`
+
+---
+
+### LOGIN_BLOCK_MS
+
+**Description:** Block duration (milliseconds) after exceeding max attempts.
+
+| Property | Value |
+|----------|-------|
+| **Type** | Number (milliseconds) |
+| **Required** | No |
+| **Default** | `900000` (15 minutes) |
+| **Environment** | All |
+
+**Example:**
+```bash
+LOGIN_BLOCK_MS=900000    # 15 minutes
+LOGIN_BLOCK_MS=1800000   # 30 minutes
+LOGIN_BLOCK_MS=3600000   # 60 minutes
+```
+
+**Validation:** Must be positive integer
+
+**Related Variables:**
+- LOGIN_MAX_ATTEMPTS
+- LOGIN_WINDOW_MS
+
+**Notes:**
+- User blocked for this duration after exceeding max attempts
+- Applies to specific username/IP combination
+- After block expires, attempts reset
+- Longer blocks increase security but may frustrate legitimate users
+
+**Source:** `src/lib/rate-limit.ts:15`
+
+---
+
+## Rootless Docker Operation
+
+Run containers as non-root users for improved security. These are Docker **build arguments** that must be set before building the images.
+
+### PUID (Web Service)
+
+**Description:** User ID for web container process.
+
+| Property | Value |
+|----------|-------|
+| **Type** | Number |
+| **Required** | No |
+| **Default** | `10001` |
+| **Environment** | Docker build-time (ARG) |
+
+**Usage:**
+- Set non-root user ID for security
+- Match host user for volume permissions
+
+**Example:**
+```bash
+# In .env or docker-compose.yml
+PUID=1000  # Your host user ID
+
+# Find your UID
+id -u
+```
+
+**Validation:** Must be positive integer
+
+**Related Variables:**
+- PGID (web service)
+- PUID (caddy service - different default)
+
+**Notes:**
+- **Build-time argument** (requires rebuild to change: `docker compose up --build`)
+- Default 10001 avoids system user conflicts
+- Set to host UID for development to match volume permissions
+- Separate from Caddy service which uses PUID=10000
+
+**Source:** `docker-compose.yml:12`, `docker/web/Dockerfile`, `.env.example:38-45`
+
+---
+
+### PGID (Web Service)
+
+**Description:** Group ID for web container process.
+
+| Property | Value |
+|----------|-------|
+| **Type** | Number |
+| **Required** | No |
+| **Default** | `10001` |
+| **Environment** | Docker build-time (ARG) |
+
+**Usage:**
+- Set non-root group ID for security
+- Match host group for volume permissions
+
+**Example:**
+```bash
+# In .env or docker-compose.yml
+PGID=1000  # Your host group ID
+
+# Find your GID
+id -g
+```
+
+**Validation:** Must be positive integer
+
+**Related Variables:**
+- PUID (web service)
+- PGID (caddy service)
+
+**Notes:**
+- **Build-time argument** (requires rebuild to change)
+- Default 10001 avoids system group conflicts
+- Usually set to same value as PUID
+
+**Source:** `docker-compose.yml:13`, `docker/web/Dockerfile`
+
+---
+
+### PUID (Caddy Service)
+
+**Description:** User ID for Caddy container process.
+
+| Property | Value |
+|----------|-------|
+| **Type** | Number |
+| **Required** | No |
+| **Default** | `10000` |
+| **Environment** | Docker build-time (ARG) |
+
+**Usage:**
+- Set non-root user ID for Caddy
+- Different from web service for isolation
+
+**Example:**
+```bash
+# Different PUID for Caddy vs web
+PUID=10000  # Caddy (default)
+# Web service uses PUID=10001
+```
+
+**Validation:** Must be positive integer
+
+**Related Variables:**
+- PGID (caddy service)
+- PUID (web service - different default)
+
+**Notes:**
+- **Build-time argument** (requires rebuild to change)
+- Separate from web service PUID (10000 vs 10001) for security isolation
+- XDG variables use /config and /data directories
+- Caddy config in /config, data in /data
+
+**Source:** `docker-compose.yml:79`, `docker/caddy/Dockerfile`
+
+---
+
+### PGID (Caddy Service)
+
+**Description:** Group ID for Caddy container process.
+
+| Property | Value |
+|----------|-------|
+| **Type** | Number |
+| **Required** | No |
+| **Default** | `10000` |
+| **Environment** | Docker build-time (ARG) |
+
+**Usage:**
+- Set non-root group ID for Caddy
+
+**Example:**
+```bash
+PGID=10000  # Caddy (default)
+```
+
+**Validation:** Must be positive integer
+
+**Related Variables:**
+- PUID (caddy service)
+- PGID (web service)
+
+**Notes:**
+- **Build-time argument** (requires rebuild to change)
+- Separate from web service PGID
+- Usually set to same value as PUID for caddy
+
+**Source:** `docker-compose.yml:80`, `docker/caddy/Dockerfile`
+
+---
+
+### PRIMARY_DOMAIN
+
+**Description:** Default domain for Caddy configuration.
+
+| Property | Value |
+|----------|-------|
+| **Type** | String (domain) |
+| **Required** | No |
+| **Default** | `caddyproxymanager.com` |
+| **Environment** | Runtime (Caddy service) |
+
+**Usage:**
+- Default domain in Caddy configuration
+- Fallback domain for Caddyfile
+
+**Example:**
+```bash
+PRIMARY_DOMAIN="proxy.example.com"
+```
+
+**Validation:** None
+
+**Related Variables:** None
+
+**Notes:**
+- Used in initial Caddy configuration
+- Can be overridden by proxy host configurations
+- Set in Caddy service environment
+
+**Source:** `docker-compose.yml:91`, `docker/caddy/Caddyfile`
+
+---
+
+## Internal/Build Variables
+
+These variables are set automatically or only relevant during builds. You typically don't need to set them manually.
+
+### NODE_ENV
+
+**Description:** Node.js environment mode.
+
+| Property | Value |
+|----------|-------|
+| **Type** | String |
+| **Required** | No |
+| **Default** | `production` (Docker), `development` (local) |
+| **Values** | `development`, `production`, `test` |
+| **Environment** | All |
+
+**Usage:**
+- Security validation (strict in production)
+- Development features (default credentials allowed)
+- Build optimization
+
+**Example:**
+```bash
+NODE_ENV=production
+NODE_ENV=development
+```
+
+**Notes:**
+- Automatically set in Dockerfile to `production`
+- Affects admin credential validation
+- Development mode allows admin/admin credentials
+- Production mode enforces strict password requirements
+
+**Source:** `src/lib/config.ts:12-17`, `docker-compose.yml:19`, `docker/web/Dockerfile`
+
+---
+
+### NEXT_TELEMETRY_DISABLED
+
+**Description:** Disable Next.js telemetry.
+
+| Property | Value |
+|----------|-------|
+| **Type** | Boolean |
+| **Required** | No |
+| **Default** | `1` (disabled in Docker) |
+| **Environment** | Build-time |
+
+**Example:**
+```bash
+NEXT_TELEMETRY_DISABLED=1
+```
+
+**Notes:**
+- Privacy consideration
+- Set automatically in Dockerfile
+- Disables Next.js anonymous usage data collection
+
+**Source:** `docker/web/Dockerfile`
+
+---
+
+### PORT
+
+**Description:** HTTP port for web service.
+
+| Property | Value |
+|----------|-------|
+| **Type** | Number |
+| **Required** | No |
+| **Default** | `3000` |
+| **Environment** | Runtime |
+
+**Example:**
+```bash
+PORT=3000
+```
+
+**Notes:**
+- Set automatically in Dockerfile
+- Internal container port
+- External port mapping in docker-compose.yml (ports: "3000:3000")
+- Change requires Dockerfile modification
+
+**Source:** `docker/web/Dockerfile`, `docker-compose.yml:16`
+
+---
+
+## Database-Persisted Settings
+
+These settings are configured through the web UI **Settings page** and persisted in the database, **not** environment variables. They are listed here for completeness.
+
+### General Settings
+
+Configured via: Settings → General
+
+- **primaryDomain**: Default domain for Caddy (string)
+- **acmeEmail**: Email for Let's Encrypt ACME registration (string)
+
+### Cloudflare Settings
+
+Configured via: Settings → Cloudflare
+
+- **apiToken**: Cloudflare API token with Zone.DNS:Edit permissions (string, secret)
+- **zoneId**: (Optional) Cloudflare zone ID (string)
+- **accountId**: (Optional) Cloudflare account ID (string)
+
+### Authentik Settings
+
+Configured via: Settings → Authentik (for Authentik Outpost integration)
+
+- **outpostDomain**: Authentik outpost domain (string)
+- **outpostUpstream**: Authentik outpost upstream URL (string)
+- **authEndpoint**: (Optional) Auth endpoint override (string)
+
+### Metrics Settings
+
+Configured via: Settings → Metrics
+
+- **enabled**: Enable Prometheus metrics (boolean)
+- **port**: Metrics port (number, default 9090)
+
+### Logging Settings
+
+Configured via: Settings → Logging
+
+- **enabled**: Enable access logging (boolean)
+- **format**: Log format - "json" or "console" (string)
+
+**Note:** These settings are **NOT** environment variables. Configure them through the web UI Settings page after installation. They are stored in the `settings` table in the SQLite database.
+
+---
+
+## Environment Variable Checklist
+
+### Minimal Production Setup
+
+```bash
+# Required security variables
+SESSION_SECRET="<32+ character random string>"
+ADMIN_USERNAME="admin"
+ADMIN_PASSWORD="<12+ chars, mixed case, numbers, special>"
+
+# Recommended
+BASE_URL="https://your-domain.com"
+```
+
+### Production with OAuth
+
+```bash
+# Required security
+SESSION_SECRET="..."
+ADMIN_USERNAME="..."
+ADMIN_PASSWORD="..."
+BASE_URL="https://your-domain.com"
+
+# OAuth configuration
+OAUTH_ENABLED=true
+OAUTH_PROVIDER_NAME="Authentik"
+OAUTH_CLIENT_ID="your-client-id"
+OAUTH_CLIENT_SECRET="your-client-secret"
+OAUTH_ISSUER="https://auth.example.com/application/o/app/"
+```
+
+### Custom Rate Limiting
+
+```bash
+# Required security
+SESSION_SECRET="..."
+ADMIN_USERNAME="..."
+ADMIN_PASSWORD="..."
+
+# Custom rate limiting
+LOGIN_MAX_ATTEMPTS=10
+LOGIN_WINDOW_MS=600000    # 10 minutes
+LOGIN_BLOCK_MS=1800000    # 30 minutes
+```
+
+### Rootless Development
+
+```bash
+# Required security
+SESSION_SECRET="..."
+ADMIN_USERNAME="..."
+ADMIN_PASSWORD="..."
+
+# Rootless matching host user
+PUID=1000  # Your host UID (find with: id -u)
+PGID=1000  # Your host GID (find with: id -g)
+```
+
+**Note:** After setting PUID/PGID, rebuild containers: `docker compose up --build -d`
+
+---
+
+## Troubleshooting
+
+### App Refuses to Start in Production
+
+**Symptom:** `SESSION_SECRET is required in production`
+
+**Solution:**
+```bash
+export SESSION_SECRET=$(openssl rand -base64 32)
+```
+
+Add to your `.env` file permanently.
+
+---
+
+### Password Validation Errors
+
+**Symptom:** `ADMIN_PASSWORD must be at least 12 characters` or `must include uppercase`
+
+**Solution:**
+
+Ensure password meets ALL requirements:
+- 12+ characters
+- Uppercase (A-Z)
+- Lowercase (a-z)
+- Numbers (0-9)
+- Special characters (!@#$%^&*)
+
+Example: `MySecure-P@ssw0rd2024!`
+
+---
+
+### OAuth Redirect Mismatch
+
+**Symptom:** `redirect_uri_mismatch` error during OAuth login
+
+**Solution:**
+
+1. Ensure `BASE_URL` matches public URL exactly:
+   ```bash
+   BASE_URL="https://proxy.example.com"  # No trailing slash
+   ```
+
+2. Configure OAuth provider redirect URI:
+   ```
+   {BASE_URL}/api/auth/callback/oauth2
+   ```
+   Example: `https://proxy.example.com/api/auth/callback/oauth2`
+
+3. Restart application after changing BASE_URL
+
+---
+
+### Permission Denied Errors (Docker Volumes)
+
+**Symptom:** Cannot write to `/app/data` or volume mounts
+
+**Solution:**
+
+Set PUID/PGID to match host user:
+
+```bash
+# Find your IDs
+id -u  # Your UID
+id -g  # Your GID
+
+# Set in .env
+PUID=1000
+PGID=1000
+
+# Rebuild containers
+docker compose down
+docker compose up --build -d
+```
+
+---
+
+### Caddy Connection Failed
+
+**Symptom:** `Failed to connect to Caddy API`
+
+**Solution:**
+
+1. Check Caddy container is running:
+   ```bash
+   docker ps | grep caddy
+   ```
+
+2. Verify `CADDY_API_URL` is correct:
+   ```bash
+   # Default for Docker Compose
+   CADDY_API_URL="http://caddy:2019"
+   ```
+
+3. Test connectivity from web container:
+   ```bash
+   docker exec caddy-proxy-manager-web wget -O- http://caddy:2019/config/
+   ```
+
+4. Ensure both containers are on same network (`caddy-network`)
+
+---
+
+### OAuth Discovery Fails
+
+**Symptom:** Cannot auto-discover OAuth endpoints
+
+**Solution:**
+
+1. Verify OAUTH_ISSUER is correct and includes trailing slash if required:
+   ```bash
+   OAUTH_ISSUER="https://auth.example.com/application/o/app/"
+   ```
+
+2. Test discovery endpoint manually:
+   ```bash
+   curl https://auth.example.com/application/o/app/.well-known/openid-configuration
+   ```
+
+3. If discovery fails, manually set endpoints:
+   ```bash
+   OAUTH_AUTHORIZATION_URL="https://..."
+   OAUTH_TOKEN_URL="https://..."
+   OAUTH_USERINFO_URL="https://..."
+   ```
+
+---
+
+## Related Documentation
+
+- [[Installation Guide]] - Complete setup instructions
+- [[Security Configuration]] - Production security best practices
+- [[OAuth Authentication Setup]] - Provider-specific OAuth guides
+- [[Rootless Docker Operation]] - Detailed PUID/PGID guide
+- [[Troubleshooting]] - Common issues and solutions
