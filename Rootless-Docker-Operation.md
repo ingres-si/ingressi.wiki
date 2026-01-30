@@ -9,7 +9,10 @@ Run Caddy Proxy Manager containers as non-root users.
 3. [PUID and PGID Explained](#puid-and-pgid-explained)
 4. [Default Configuration](#default-configuration)
 5. [Custom UID/GID Setup](#custom-uidgid-setup)
-6. [Troubleshooting](#troubleshooting)
+6. [File Ownership and Permissions](#file-ownership-and-permissions)
+7. [Docker Volumes vs Bind Mounts](#docker-volumes-vs-bind-mounts)
+8. [Development vs Production](#development-vs-production)
+9. [Troubleshooting](#troubleshooting)
 
 ---
 
@@ -254,6 +257,232 @@ volumes:
 
 **Ownership:**
 Owned by PUID/PGID set for Caddy service (default 10000:10000)
+
+---
+
+## Docker Volumes vs Bind Mounts
+
+### Default Configuration (v1.0+)
+
+Starting with version 1.0, Caddy Proxy Manager uses **Docker named volumes** instead of bind mounts by default.
+
+**Current docker-compose.yml:**
+```yaml
+volumes:
+  - caddy-manager-data:/app/data
+  - caddy-data:/data
+  - caddy-config:/config
+  - caddy-logs:/logs
+
+volumes:
+  caddy-manager-data:
+  caddy-data:
+  caddy-config:
+  caddy-logs:
+```
+
+**Benefits of Docker volumes:**
+- Automatic permission handling
+- No host filesystem permission conflicts
+- Better data isolation
+- Cross-platform compatibility
+- Managed by Docker daemon
+
+**Drawbacks:**
+- Less direct access from host
+- Need Docker commands to access data
+- Harder to inspect files directly
+
+### Switching to Bind Mounts (Local Folders)
+
+If you prefer direct access to files on your host filesystem, you can switch to bind mounts.
+
+**Step 1: Modify docker-compose.yml**
+
+Change the volumes section:
+
+```yaml
+services:
+  web:
+    volumes:
+      - ./data:/app/data  # Bind mount instead of named volume
+
+  caddy:
+    volumes:
+      - ./caddy-data:/data
+      - ./caddy-config:/config
+      - ./caddy-logs:/logs
+
+# Remove or comment out the volumes section at the bottom
+# volumes:
+#   caddy-manager-data:
+#   caddy-data:
+#   caddy-config:
+#   caddy-logs:
+```
+
+**Step 2: Create directories**
+
+```bash
+mkdir -p data caddy-data caddy-config caddy-logs
+```
+
+**Step 3: Set proper permissions**
+
+This is **critical** to avoid permission issues:
+
+```bash
+# Option A: Match container PUID/PGID (default 10001 for web, 10000 for caddy)
+sudo chown -R 10001:10001 data/
+sudo chown -R 10000:10000 caddy-data/ caddy-config/ caddy-logs/
+
+# Option B: Set PUID/PGID to match your user and rebuild
+PUID=$(id -u) PGID=$(id -g) docker compose up --build -d
+
+# Then set ownership to your user
+sudo chown -R $(id -u):$(id -g) data/ caddy-data/ caddy-config/ caddy-logs/
+```
+
+**Step 4: Restart containers**
+
+```bash
+docker compose down
+docker compose up -d
+```
+
+### Permission Troubleshooting with Bind Mounts
+
+**Common Issue: Permission denied errors**
+
+```
+Error: EACCES: permission denied, open '/app/data/caddy-proxy-manager.db'
+```
+
+**Cause:** UID/GID mismatch between container user and host files
+
+**Solutions:**
+
+**Solution 1: Fix ownership (preserves container defaults)**
+```bash
+# Stop containers
+docker compose down
+
+# Fix ownership
+sudo chown -R 10001:10001 data/
+sudo chown -R 10000:10000 caddy-data/ caddy-config/ caddy-logs/
+
+# Make directories accessible
+chmod -R 755 data/ caddy-data/ caddy-config/ caddy-logs/
+
+# Start containers
+docker compose up -d
+```
+
+**Solution 2: Rebuild with your user ID**
+```bash
+# Stop and remove containers
+docker compose down
+
+# Add to .env file
+echo "PUID=$(id -u)" >> .env
+echo "PGID=$(id -g)" >> .env
+
+# Rebuild containers
+docker compose up --build -d
+
+# Set ownership to your user
+sudo chown -R $(id -u):$(id -g) data/ caddy-data/ caddy-config/ caddy-logs/
+```
+
+**Solution 3: Use ACLs (Advanced)**
+```bash
+# Give both your user and container user access
+sudo setfacl -R -m u:$(id -u):rwx data/
+sudo setfacl -R -m u:10001:rwx data/
+sudo setfacl -R -d -m u:$(id -u):rwx data/
+sudo setfacl -R -d -m u:10001:rwx data/
+
+# Same for caddy directories
+sudo setfacl -R -m u:$(id -u):rwx caddy-data/ caddy-config/ caddy-logs/
+sudo setfacl -R -m u:10000:rwx caddy-data/ caddy-config/ caddy-logs/
+sudo setfacl -R -d -m u:$(id -u):rwx caddy-data/ caddy-config/ caddy-logs/
+sudo setfacl -R -d -m u:10000:rwx caddy-data/ caddy-config/ caddy-logs/
+```
+
+### Migrating from Bind Mounts to Docker Volumes
+
+If you're upgrading from an older version or want to switch back to volumes:
+
+**Step 1: Backup your data**
+```bash
+tar czf caddy-proxy-manager-backup.tar.gz data/ caddy-data/ caddy-config/ caddy-logs/
+```
+
+**Step 2: Restore docker-compose.yml to use volumes**
+
+Revert to the default configuration shown at the top of this section.
+
+**Step 3: Copy data to Docker volumes**
+
+```bash
+# Stop containers
+docker compose down
+
+# Create volumes by starting containers briefly
+docker compose up -d
+docker compose down
+
+# Copy data to volumes
+docker run --rm -v caddy-proxy-manager_caddy-manager-data:/target -v $(pwd)/data:/source alpine cp -a /source/. /target/
+docker run --rm -v caddy-proxy-manager_caddy-data:/target -v $(pwd)/caddy-data:/source alpine cp -a /source/. /target/
+docker run --rm -v caddy-proxy-manager_caddy-config:/target -v $(pwd)/caddy-config:/source alpine cp -a /source/. /target/
+docker run --rm -v caddy-proxy-manager_caddy-logs:/target -v $(pwd)/caddy-logs:/source alpine cp -a /source/. /target/
+
+# Start containers with volumes
+docker compose up -d
+```
+
+**Step 4: Verify and cleanup**
+
+```bash
+# Test that everything works
+# Access your dashboard and verify settings
+
+# Once confirmed working, optionally remove old directories
+rm -rf data/ caddy-data/ caddy-config/ caddy-logs/
+```
+
+### Accessing Data in Docker Volumes
+
+**Inspect volume location:**
+```bash
+docker volume inspect caddy-proxy-manager_caddy-manager-data
+```
+
+**View files in a volume:**
+```bash
+docker run --rm -v caddy-proxy-manager_caddy-manager-data:/data alpine ls -la /data
+```
+
+**Copy file from volume to host:**
+```bash
+docker run --rm -v caddy-proxy-manager_caddy-manager-data:/data -v $(pwd):/backup alpine cp /data/caddy-proxy-manager.db /backup/
+```
+
+**Copy file from host to volume:**
+```bash
+docker run --rm -v caddy-proxy-manager_caddy-manager-data:/data -v $(pwd):/backup alpine cp /backup/caddy-proxy-manager.db /data/
+```
+
+**Backup a volume:**
+```bash
+docker run --rm -v caddy-proxy-manager_caddy-manager-data:/data -v $(pwd):/backup alpine tar czf /backup/caddy-manager-data.tar.gz -C /data .
+```
+
+**Restore a volume:**
+```bash
+docker run --rm -v caddy-proxy-manager_caddy-manager-data:/data -v $(pwd):/backup alpine tar xzf /backup/caddy-manager-data.tar.gz -C /data
+```
 
 ---
 

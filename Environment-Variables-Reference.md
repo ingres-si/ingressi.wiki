@@ -681,6 +681,387 @@ LOGIN_BLOCK_MS=3600000   # 60 minutes
 
 ---
 
+## Instance Sync
+
+Instance Sync allows you to run multiple Caddy Proxy Manager instances in a master/slave configuration for high availability or distributed deployments. Configuration can be set via environment variables for infrastructure-as-code workflows.
+
+### INSTANCE_MODE
+
+**Description:** Set the instance mode for multi-instance deployments.
+
+| Property | Value |
+|----------|-------|
+| **Type** | String |
+| **Required** | No |
+| **Default** | `standalone` |
+| **Values** | `standalone`, `master`, `slave` |
+| **Environment** | Runtime |
+
+**Usage:**
+- Configure instance role at startup
+- Infrastructure-as-code deployments
+- Prevent runtime changes to instance mode
+
+**Example:**
+```bash
+# Master instance (pushes configuration to slaves)
+INSTANCE_MODE=master
+
+# Slave instance (receives configuration from master)
+INSTANCE_MODE=slave
+
+# Standalone (default, independent operation)
+INSTANCE_MODE=standalone
+```
+
+**Validation:** Must be one of: `standalone`, `master`, `slave`
+
+**Related Variables:** INSTANCE_SYNC_TOKEN
+
+**Notes:**
+- Environment variable takes precedence over database setting
+- When set via environment, the instance mode cannot be changed from the UI
+- Master instances push proxy hosts, certificates, access lists, and settings to slaves
+- Slave instances receive configuration from master and apply it locally
+
+**Source:** `src/lib/instance-sync.ts`
+
+---
+
+### INSTANCE_SYNC_TOKEN
+
+**Description:** Sync token for authentication between master and slave instances.
+
+| Property | Value |
+|----------|-------|
+| **Type** | String (secret) |
+| **Required** | If INSTANCE_MODE=slave |
+| **Default** | None |
+| **Environment** | Runtime |
+
+**Usage:**
+- Authenticate sync requests from master
+- Secure inter-instance communication
+
+**Example:**
+```bash
+# Generate a secure token (minimum 32 characters)
+openssl rand -base64 32
+
+# Set on slave instance
+INSTANCE_SYNC_TOKEN="your-secure-32-character-minimum-token"
+```
+
+**Validation:** Minimum 32 characters when set via UI (environment variable is used as-is)
+
+**Related Variables:** INSTANCE_MODE
+
+**Notes:**
+- **SENSITIVE** - keep secure, never commit to version control
+- Environment variable takes precedence over database setting
+- When set via environment, the token cannot be changed from the UI
+- Must match the API token configured on the master for this slave
+- Used for Bearer token authentication on `/api/instances/sync` endpoint
+- Tokens stored in the database are encrypted at rest using `SESSION_SECRET`
+
+**Source:** `src/lib/instance-sync.ts`
+
+---
+
+### INSTANCE_SLAVES
+
+**Description:** Configure slave instances for the master to sync to via environment variable.
+
+| Property | Value |
+|----------|-------|
+| **Type** | String (JSON array) |
+| **Required** | No |
+| **Default** | None |
+| **Environment** | Runtime |
+
+**Usage:**
+- Configure slave instances at startup without using the UI
+- Infrastructure-as-code deployments
+- Docker Compose or Kubernetes configurations
+
+**Example:**
+```bash
+# Single slave
+INSTANCE_SLAVES='[{"name":"slave1","url":"http://slave:3000","token":"your-32-char-token-here"}]'
+
+# Multiple slaves
+INSTANCE_SLAVES='[{"name":"slave1","url":"http://slave1:3000","token":"token1"},{"name":"slave2","url":"http://slave2:3000","token":"token2"}]'
+```
+
+**Validation:** Must be valid JSON array of objects with `name`, `url`, and `token` fields
+
+**Related Variables:** INSTANCE_MODE, INSTANCE_SYNC_INTERVAL
+
+**Notes:**
+- Only used when INSTANCE_MODE=master
+- Each object requires: `name` (display name), `url` (slave base URL), `token` (sync token matching slave's INSTANCE_SYNC_TOKEN)
+- Environment-configured slaves are synced alongside UI-configured slaves
+- Sync results for env-configured slaves are logged to console (not stored in database)
+
+**Source:** `src/lib/instance-sync.ts`
+
+---
+
+### INSTANCE_SYNC_INTERVAL
+
+**Description:** Enable periodic background sync from master to slaves.
+
+| Property | Value |
+|----------|-------|
+| **Type** | Number (seconds) |
+| **Required** | No |
+| **Default** | `0` (disabled) |
+| **Environment** | Runtime |
+
+**Usage:**
+- Automatic periodic sync as fallback if push sync fails
+- Ensure slaves stay in sync even after temporary network issues
+
+**Example:**
+```bash
+# Sync every 60 seconds
+INSTANCE_SYNC_INTERVAL=60
+
+# Sync every 5 minutes
+INSTANCE_SYNC_INTERVAL=300
+
+# Disabled (default, relies on push-based sync only)
+INSTANCE_SYNC_INTERVAL=0
+```
+
+**Validation:** Minimum 30 seconds if enabled (values below 30 are ignored)
+
+**Related Variables:** INSTANCE_MODE, INSTANCE_SLAVES
+
+**Notes:**
+- Only active when INSTANCE_MODE=master
+- Push-based sync still happens on every configuration change
+- Periodic sync is a safety net for missed updates
+- Set to 0 to disable and rely only on push-based sync
+
+**Source:** `src/lib/instance-sync.ts`, `src/instrumentation.ts`
+
+---
+
+### INSTANCE_SYNC_ALLOW_HTTP
+
+**Description:** Allow sync over HTTP (insecure). Required when slaves use HTTP URLs.
+
+| Property | Value |
+|----------|-------|
+| **Type** | Boolean |
+| **Required** | No |
+| **Default** | `false` |
+| **Environment** | Runtime |
+
+**Usage:**
+- Allow sync to slaves over HTTP instead of HTTPS
+- Required for internal Docker networks without TLS
+- **Security Warning:** Tokens are transmitted in plaintext over HTTP
+
+**Example:**
+```bash
+# Allow HTTP sync (use only in trusted networks!)
+INSTANCE_SYNC_ALLOW_HTTP=true
+
+# Block HTTP sync (default, recommended for production)
+INSTANCE_SYNC_ALLOW_HTTP=false
+```
+
+**Validation:** Must be "true" or "1" to enable
+
+**Related Variables:** INSTANCE_SLAVES, INSTANCE_MODE
+
+**Notes:**
+- **SECURITY WARNING:** HTTP sync transmits authentication tokens in plaintext
+- Only use in trusted networks (e.g., internal Docker networks, private VPCs)
+- For production, always use HTTPS URLs for slave instances
+- If not set and HTTP URLs are detected, sync will be blocked with an error message
+
+**Source:** `src/lib/instance-sync.ts`
+
+---
+
+### INSTANCE_SYNC_MAX_BYTES
+
+**Description:** Maximum allowed sync payload size (bytes).
+
+| Property | Value |
+|----------|-------|
+| **Type** | Number (bytes) |
+| **Required** | No |
+| **Default** | `10485760` (10 MB) |
+| **Environment** | Runtime |
+
+**Usage:**
+- Protect slave instances from oversized payloads
+- Helps prevent accidental or malicious large sync requests
+
+**Example:**
+```bash
+# 10 MB (default)
+INSTANCE_SYNC_MAX_BYTES=10485760
+
+# 5 MB
+INSTANCE_SYNC_MAX_BYTES=5242880
+```
+
+**Validation:** Must be a positive integer
+
+**Related Variables:** INSTANCE_MODE
+
+**Notes:**
+- Applies to `/api/instances/sync` on slave instances
+- Payloads larger than the limit return HTTP 413
+
+**Source:** `app/api/instances/sync/route.ts`
+
+---
+
+### INSTANCE_SYNC_RATE_MAX
+
+**Description:** Maximum number of sync requests allowed per rate-limit window.
+
+| Property | Value |
+|----------|-------|
+| **Type** | Number |
+| **Required** | No |
+| **Default** | `60` |
+| **Environment** | Runtime |
+
+**Usage:**
+- Throttle sync requests to protect slave instances
+
+**Example:**
+```bash
+# Allow up to 60 sync requests per window (default)
+INSTANCE_SYNC_RATE_MAX=60
+
+# More restrictive
+INSTANCE_SYNC_RATE_MAX=10
+```
+
+**Validation:** Must be a positive integer
+
+**Related Variables:** INSTANCE_SYNC_RATE_WINDOW_MS
+
+**Notes:**
+- Applies to `/api/instances/sync` on slave instances
+- Returns HTTP 429 when exceeded
+
+**Source:** `app/api/instances/sync/route.ts`
+
+---
+
+### INSTANCE_SYNC_RATE_WINDOW_MS
+
+**Description:** Time window in milliseconds for sync rate limiting.
+
+| Property | Value |
+|----------|-------|
+| **Type** | Number (milliseconds) |
+| **Required** | No |
+| **Default** | `60000` (60 seconds) |
+| **Environment** | Runtime |
+
+**Usage:**
+- Controls the rate-limit window for sync requests
+
+**Example:**
+```bash
+# 60 seconds (default)
+INSTANCE_SYNC_RATE_WINDOW_MS=60000
+
+# 5 minutes
+INSTANCE_SYNC_RATE_WINDOW_MS=300000
+```
+
+**Validation:** Must be a positive integer
+
+**Related Variables:** INSTANCE_SYNC_RATE_MAX
+
+**Notes:**
+- Applies to `/api/instances/sync` on slave instances
+
+**Source:** `app/api/instances/sync/route.ts`
+
+---
+
+### Instance Sync Configuration Examples
+
+#### Master Instance
+
+```bash
+# Master pushes configuration to slaves
+INSTANCE_MODE=master
+
+# Option 1: Configure slaves via environment variable
+INSTANCE_SLAVES='[{"name":"slave1","url":"https://slave.example.com","token":"your-sync-token-32chars-min"}]'
+
+# Option 2: Configure slaves via UI (no env var needed)
+# Slave instances can be added in Settings → Instance Sync
+
+# Optional: Enable periodic sync every 60 seconds
+INSTANCE_SYNC_INTERVAL=60
+
+# Only if using HTTP URLs (not recommended for production!)
+# INSTANCE_SYNC_ALLOW_HTTP=true
+```
+
+#### Slave Instance
+
+```bash
+# Slave receives configuration from master
+INSTANCE_MODE=slave
+INSTANCE_SYNC_TOKEN="your-secure-32-character-minimum-token"
+```
+
+#### Docker Compose Multi-Instance Setup
+
+```yaml
+services:
+  web-master:
+    image: caddy-proxy-manager
+    environment:
+      INSTANCE_MODE: master
+      # Configure slaves via environment variable (matching slave tokens)
+      INSTANCE_SLAVES: '[{"name":"slave1","url":"http://web-slave-1:3000","token":"your-secure-32-character-minimum-token"},{"name":"slave2","url":"http://web-slave-2:3000","token":"your-secure-32-character-minimum-token"}]'
+      # Optional: periodic sync every 60 seconds
+      INSTANCE_SYNC_INTERVAL: "60"
+      # Required for HTTP URLs (internal Docker network)
+      INSTANCE_SYNC_ALLOW_HTTP: "true"
+      # ... other env vars
+
+  web-slave-1:
+    image: caddy-proxy-manager
+    environment:
+      INSTANCE_MODE: slave
+      INSTANCE_SYNC_TOKEN: "your-secure-32-character-minimum-token"
+      # ... other env vars
+
+  web-slave-2:
+    image: caddy-proxy-manager
+    environment:
+      INSTANCE_MODE: slave
+      INSTANCE_SYNC_TOKEN: "your-secure-32-character-minimum-token"
+      # ... other env vars
+```
+
+**Notes:**
+- All slaves must use the same sync token if they're managed by the same master (or different tokens if configured individually)
+- The master can be configured with slaves via `INSTANCE_SLAVES` env var or via the UI
+- Synced data includes: proxy hosts, certificates, access lists, redirect hosts, dead hosts, and settings
+- User accounts are NOT synced between instances
+- Push-based sync happens automatically on every config change; periodic sync is a safety net
+- **Security:** Use HTTPS URLs in production. HTTP is only safe within trusted networks (internal Docker networks, private VPCs)
+
+---
+
 ## Rootless Docker Operation
 
 Run containers as non-root users for improved security. These are Docker **build arguments** that must be set before building the images.

@@ -371,6 +371,40 @@ Wildcard certificates **require DNS-01 challenge**:
 
 ## Permission Issues
 
+### Docker Volumes vs Bind Mounts
+
+**Important:** As of v1.0, Caddy Proxy Manager uses Docker named volumes by default instead of bind mounts.
+
+**If you're experiencing permission issues:**
+
+1. **Using default Docker volumes (recommended):** Permission issues should be rare with volumes as Docker handles permissions automatically.
+
+2. **Switched to bind mounts (./data, ./caddy-data, etc.):** You need to ensure proper file ownership matches the container's PUID/PGID.
+
+**Quick fix for bind mount permission issues:**
+```bash
+# Stop containers
+docker compose down
+
+# Fix ownership (use default container UIDs)
+sudo chown -R 10001:10001 data/
+sudo chown -R 10000:10000 caddy-data/ caddy-config/ caddy-logs/
+
+# Or rebuild containers to match your user
+PUID=$(id -u) PGID=$(id -g) docker compose up --build -d
+sudo chown -R $(id -u):$(id -g) data/ caddy-data/ caddy-config/ caddy-logs/
+```
+
+**For detailed information** including:
+- How to switch between volumes and bind mounts
+- Step-by-step permission troubleshooting
+- Migration guides
+- Advanced ACL configurations
+
+See: [[Rootless Docker Operation#docker-volumes-vs-bind-mounts]]
+
+---
+
 ### Permission Denied on /app/data
 
 **Error:** `EACCES: permission denied, open '/app/data/caddy-proxy-manager.db'`
