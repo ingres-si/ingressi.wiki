@@ -43,7 +43,7 @@ export SESSION_SECRET=$(openssl rand -base64 32)
 
 # Set secure admin credentials
 export ADMIN_USERNAME="admin"
-export ADMIN_PASSWORD="YourStr0ng-P@ssw0rd123!"
+export ADMIN_PASSWORD="your-strong-password"
 
 # Start containers
 docker compose up -d

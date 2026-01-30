@@ -33,7 +33,7 @@ openssl rand -base64 32
 
 Example:
 ```bash
-SESSION_SECRET="k8j3h2g4f5d6s7a8w9e0r1t2y3u4i5o6p7a8s9d0f1g2h3j4k5"
+SESSION_SECRET="your-session-secret-32-chars-min"
 ```
 
 **Important:** Changing this logs out all users immediately. Never commit it to version control.
@@ -68,7 +68,7 @@ Production enforces:
 
 Example:
 ```bash
-ADMIN_PASSWORD="MySecure-P@ssw0rd2024!"
+ADMIN_PASSWORD="your-strong-password"
 ```
 
 The app checks this at startup and refuses to start if it doesn't meet requirements. The password is hashed with bcrypt before storing in the database.
@@ -382,7 +382,7 @@ OAUTH_CLIENT_ID="1234567890abcdef"
 
 **Example:**
 ```bash
-OAUTH_CLIENT_SECRET="your-secret-here-abcdef1234567890"
+OAUTH_CLIENT_SECRET="your-client-secret"
 ```
 
 **Validation:** Required if OAuth enabled
@@ -790,7 +790,7 @@ INSTANCE_SYNC_TOKEN="your-secure-32-character-minimum-token"
 INSTANCE_SLAVES='[{"name":"slave1","url":"http://slave:3000","token":"your-32-char-token-here"}]'
 
 # Multiple slaves
-INSTANCE_SLAVES='[{"name":"slave1","url":"http://slave1:3000","token":"token1"},{"name":"slave2","url":"http://slave2:3000","token":"token2"}]'
+INSTANCE_SLAVES='[{"name":"slave1","url":"http://slave1:3000","token":"your-sync-token-32chars-min"},{"name":"slave2","url":"http://slave2:3000","token":"your-sync-token-32chars-min"}]'
 ```
 
 **Validation:** Must be valid JSON array of objects with `name`, `url`, and `token` fields
@@ -1473,7 +1473,7 @@ Ensure password meets ALL requirements:
 - Numbers (0-9)
 - Special characters (!@#$%^&*)
 
-Example: `MySecure-P@ssw0rd2024!`
+Example: `your-strong-password`
 
 ---
 

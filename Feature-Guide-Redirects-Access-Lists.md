@@ -321,7 +321,7 @@ Access lists provide HTTP basic authentication to protect services.
 ```
 Name: Admin Access
 Username: admin
-Password: Str0ng-P@ssword!
+Password: your-strong-password
 ```
 
 **Proxy Host:**
@@ -333,7 +333,7 @@ Access List: Admin Access
 
 **Result:**
 - Users must authenticate before accessing admin panel
-- Credentials: admin / Str0ng-P@ssword!
+- Credentials: admin / your-strong-password
 
 #### Example 2: Development Site
 
@@ -341,7 +341,7 @@ Access List: Admin Access
 ```
 Name: Development Access
 Username: developer
-Password: Dev-Secret-2024!
+Password: your-dev-password
 ```
 
 **Proxy Host:**

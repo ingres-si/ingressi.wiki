@@ -148,7 +148,7 @@ Ensure password meets ALL requirements:
 
 **Example valid password:**
 ```bash
-ADMIN_PASSWORD="MySecure-P@ssw0rd2024!"
+ADMIN_PASSWORD="your-strong-password"
 ```
 
 ---

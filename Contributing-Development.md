@@ -58,7 +58,7 @@ cp .env.example .env
 ```bash
 # .env
 NODE_ENV=development  # Allows default admin/admin credentials
-SESSION_SECRET="dev-secret-change-in-production-12345678901234567890123456789012"
+SESSION_SECRET="dev-secret-change-in-production"
 ADMIN_USERNAME="admin"
 ADMIN_PASSWORD="admin"
 CADDY_API_URL="http://localhost:2019"

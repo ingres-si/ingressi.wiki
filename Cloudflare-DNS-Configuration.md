@@ -97,7 +97,7 @@ Zone Resources:
 
 **Token format:**
 ```
-AbCdEfGh1234567890_example_token_IjKlMnOp
+your-cloudflare-api-token
 ```
 
 ---

@@ -212,8 +212,8 @@ X-Forwarded-Proto: {http.request.scheme}
 
 **Custom authentication:**
 ```yaml
-X-API-Key: your-secret-api-key
-Authorization: Bearer your-token
+X-API-Key: your-api-key
+Authorization: Bearer your-bearer-token
 ```
 
 ---
@@ -316,7 +316,7 @@ Domain: api.example.com
 Upstream: http://api-backend:8000
 
 Custom Headers:
-  X-API-Key: secret-key-12345
+  X-API-Key: your-api-key
   X-Forwarded-For: {http.request.remote.host}
   X-Forwarded-Proto: {http.request.scheme}
 ```

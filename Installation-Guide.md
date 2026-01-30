@@ -58,7 +58,7 @@ export SESSION_SECRET=$(openssl rand -base64 32)
 
 # Set admin credentials
 export ADMIN_USERNAME="admin"
-export ADMIN_PASSWORD="YourStr0ng-P@ssw0rd123!"
+export ADMIN_PASSWORD="your-strong-password"
 
 # Optional: Set custom base URL
 export BASE_URL="http://localhost:3000"
