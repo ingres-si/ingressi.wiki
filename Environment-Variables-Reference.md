@@ -1055,7 +1055,7 @@ services:
 **Notes:**
 - All slaves must use the same sync token if they're managed by the same master (or different tokens if configured individually)
 - The master can be configured with slaves via `INSTANCE_SLAVES` env var or via the UI
-- Synced data includes: proxy hosts, certificates, access lists, redirect hosts, dead hosts, and settings
+- Synced data includes: proxy hosts, certificates, access lists, and settings
 - User accounts are NOT synced between instances
 - Push-based sync happens automatically on every config change; periodic sync is a safety net
 - **Security:** Use HTTPS URLs in production. HTTP is only safe within trusted networks (internal Docker networks, private VPCs)
