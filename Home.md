@@ -18,6 +18,7 @@ Documentation for installing, configuring, and using Caddy Proxy Manager.
 ## Using Caddy Proxy Manager
 
 - **[[Feature Guide Proxy Hosts]]** - Set up reverse proxies
+- **[[Feature Guide Geo Blocking]]** - Block traffic by country, continent, ASN, CIDR, or IP
 - **[[Feature Guide Access Lists]]** - HTTP basic auth protection
 
 ## When Things Go Wrong

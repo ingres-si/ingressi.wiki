@@ -9,8 +9,9 @@ Creating and managing reverse proxies in Caddy Proxy Manager.
 3. [Domain Configuration](#domain-configuration)
 4. [Upstream Configuration](#upstream-configuration)
 5. [Custom Headers](#custom-headers)
-6. [Advanced Features](#advanced-features)
-7. [Examples](#examples)
+6. [Geo Blocking](#geo-blocking)
+7. [Advanced Features](#advanced-features)
+8. [Examples](#examples)
 
 ---
 
@@ -215,6 +216,40 @@ X-Forwarded-Proto: {http.request.scheme}
 X-API-Key: your-api-key
 Authorization: Bearer your-bearer-token
 ```
+
+---
+
+## Geo Blocking
+
+Geo blocking lets you restrict or allow traffic to a proxy host based on the visitor's location or network. Rules are evaluated per-request before the request reaches your upstream.
+
+**Requires:** MaxMind GeoLite2 databases. See [[Feature Guide Geo Blocking]] for setup.
+
+### Enable geo blocking
+
+In the proxy host editor, scroll to the **Geo Blocking** section and enable the toggle.
+
+### Rule types
+
+| Type | Example | Requires |
+|------|---------|---------|
+| Country | `DE` | Country DB |
+| Continent | `EU` | Country DB |
+| ASN | `24940` | ASN DB |
+| CIDR | `91.98.150.0/24` | — |
+| IP | `91.98.150.103` | — |
+
+### Allow vs. Block
+
+Each rule is either a **block** rule or an **allow** rule. Allow rules take precedence — use them to punch exceptions through a broad block rule.
+
+**Example: Block all of Europe, except a specific IP**
+1. Add rule: Block → Continent → `EU`
+2. Add rule: Allow → IP → `1.2.3.4`
+
+Visitors from Europe get 403, except `1.2.3.4` which passes through.
+
+For full details, see [[Feature Guide Geo Blocking]].
 
 ---
 
