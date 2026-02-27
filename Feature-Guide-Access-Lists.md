@@ -1,171 +1,143 @@
 # Feature Guide: Access Lists
 
-HTTP basic authentication for protecting services.
+HTTP basic authentication for protecting services behind proxy hosts.
 
 ## Table of Contents
 
-1. [Access Lists](#access-lists)
-2. [Combining Features](#combining-features)
-3. [Troubleshooting](#troubleshooting)
+1. [What Access Lists Do](#what-access-lists-do)
+2. [Create an Access List](#create-an-access-list)
+3. [Manage Credentials](#manage-credentials)
+4. [Apply an Access List to a Proxy Host](#apply-an-access-list-to-a-proxy-host)
+5. [Pagination](#pagination)
+6. [Security Notes](#security-notes)
+7. [Troubleshooting](#troubleshooting)
 
 ---
 
-## Access Lists
+## What Access Lists Do
 
-Access lists provide HTTP basic authentication to protect services.
+Access lists add browser-native HTTP basic auth in front of your upstream.
 
-### Use Cases
+Typical use cases:
+- Protect admin dashboards
+- Gate internal/staging apps
+- Add simple auth to apps without login support
 
-- Protect admin interfaces
-- Restrict access to development sites
-- Add authentication to legacy apps without login
-- Simple access control
-
-### Creating an Access List
-
-**Step 1: Navigate to Access Lists**
-1. Click "Access Lists" in the navigation menu
-2. Click "Add Access List"
-
-**Step 2: Configure**
-- **Name:** Descriptive name (e.g., "Admin Access")
-- **Username:** Login username
-- **Password:** Login password (will be hashed)
-
-**Step 3: Save**
-
-**Step 4: Apply to Proxy Host**
-1. Edit proxy host
-2. Select access list from dropdown
-3. Save
-
-### How It Works
-
-1. User visits protected domain
-2. Browser shows authentication dialog
-3. User enters username/password
-4. If correct, access granted
-5. Credentials cached by browser
-
-### Security Considerations
-
-**HTTP Basic Auth limitations:**
-- Credentials sent with every request (use HTTPS!)
-- No logout mechanism (except close browser)
-- No rate limiting built-in
-- Simple but not as secure as OAuth
-
-**Best practices:**
-- Always use HTTPS (Caddy provides this automatically)
-- Use strong passwords
-- Consider OAuth for better security
-- Combine with IP restrictions (future feature)
-
-### Multiple Users
-
-**Current limitation:**
-- One username/password per access list
-- Multi-user support planned for future
-
-**Workaround:**
-- Create multiple access lists
-- Or use OAuth for multi-user
-
-### Access List Examples
-
-#### Example 1: Protect Admin Panel
-
-**Access List:**
-```
-Name: Admin Access
-Username: admin
-Password: your-strong-password
-```
-
-**Proxy Host:**
-```
-Domain: admin.example.com
-Upstream: http://admin-panel:8080
-Access List: Admin Access
-```
-
-**Result:**
-- Users must authenticate before accessing admin panel
-- Credentials: admin / your-strong-password
-
-#### Example 2: Development Site
-
-**Access List:**
-```
-Name: Development Access
-Username: developer
-Password: your-dev-password
-```
-
-**Proxy Host:**
-```
-Domain: dev.example.com
-Upstream: http://dev-app:3000
-Access List: Development Access
-```
+How requests flow:
+1. Client requests a protected host
+2. Browser prompts for username/password
+3. Credentials are validated against the selected access list
+4. If valid, request is proxied upstream
 
 ---
 
-## Combining Features
+## Create an Access List
 
-### Multiple Access Lists
+1. Open **Access Lists** from the sidebar.
+2. Scroll to **Create access list**.
+3. Fill in:
+   - **Name** (required)
+   - **Description** (optional)
+   - **Seed members** (optional): one `username:password` pair per line
+4. Click **Create Access List**.
 
-**Scenario:** Different services with different authentication
+Example seed members:
+```
+alice:StrongPass#1
+bob:AnotherStrongPass#2
+```
 
-**Solution:**
-1. Create multiple access lists
-2. Apply appropriate list to each proxy host
+The application stores hashed passwords (bcrypt), not plaintext.
 
-**Example:**
-- Admin panel -> Admin Access List
-- Developer tools -> Developer Access List
-- Public API -> No access list
+---
+
+## Manage Credentials
+
+Each access list supports multiple accounts.
+
+Inside each list card you can:
+- Edit list name/description
+- Add new accounts with **Username** + **Password**
+- Remove existing accounts
+- Delete the entire list
+
+After list changes are saved, Caddy config is reapplied automatically.
+
+---
+
+## Apply an Access List to a Proxy Host
+
+1. Open **Proxy Hosts**.
+2. Create or edit a host.
+3. Set **Access List** to the list you want.
+4. Save.
+
+Set **Access List = None** to remove HTTP basic auth from that host.
+
+---
+
+## Pagination
+
+Access Lists now use server-side pagination.
+
+- Default page size: `25` lists per page
+- Use the pager at the bottom to move between pages
+- URL state is preserved with `?page=N` for shareable links
+
+Note: the **Create access list** form remains available below the paginated list.
+
+---
+
+## Security Notes
+
+HTTP basic auth is simple and widely supported, but has limits:
+- Credentials are sent on every request (always use HTTPS)
+- Browsers cache credentials; logout UX is limited
+- No built-in MFA
+
+Recommended practices:
+- Use long, unique passwords per account
+- Rotate credentials regularly
+- Prefer OAuth/OIDC for user SSO or stronger identity controls
+- Combine with geo blocking where appropriate
 
 ---
 
 ## Troubleshooting
 
-### Authentication Dialog Keeps Appearing
+### Browser keeps prompting for credentials
 
-**Symptom:** Browser asks for credentials repeatedly
-
-**Cause:**
+Possible causes:
 - Wrong username/password
-- Access list not saved properly
+- Access list not attached to the host
+- Browser cached stale credentials
 
-**Solution:**
-1. Verify access list configuration
-2. Check credentials (case-sensitive)
-3. Try different browser (clear cache)
+Checks:
+1. Confirm the account exists in the selected list
+2. Re-enter credentials manually (case-sensitive)
+3. Verify the proxy host has the expected access list selected
+4. Review the Audit Log for list/host updates
 
-### Access List Not Working
+### Auth prompt does not appear
 
-**Symptom:** Can access without authentication
+Possible causes:
+- Host has no access list assigned
+- Host changes not saved
 
-**Cause:**
-- Access list not applied to proxy host
-- Configuration not updated
-
-**Solution:**
-1. Edit proxy host
-2. Select access list
-3. Save
-4. Verify in audit log
+Checks:
+1. Edit proxy host and verify **Access List** is not `None`
+2. Save host again
+3. Confirm host is enabled
 
 ---
 
 ## Related Documentation
 
-- [[Feature Guide Proxy Hosts]] - Reverse proxy configuration
-- [[Security Configuration]] - Authentication security
-- [[Certificate Management]] - HTTPS for security
-- [[Troubleshooting]] - Common issues
+- [[Feature Guide Proxy Hosts]]
+- [[Security Configuration]]
+- [[Feature Guide Geo Blocking]]
+- [[Troubleshooting]]
 
 ---
 
-**Need help?** [Open an issue](https://github.com/fuomag9/caddy-proxy-manager/issues) with your configuration details.
+**Need help?** [Open an issue](https://github.com/fuomag9/caddy-proxy-manager/issues) with your access list and host setup (do not include real passwords).

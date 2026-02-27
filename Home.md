@@ -5,7 +5,7 @@ Documentation for installing, configuring, and using Caddy Proxy Manager.
 ## Getting Started
 
 - **[[Installation Guide]]** - Set up Caddy Proxy Manager with Docker
-- **[[Environment Variables Reference]]** - All 27 configuration variables explained
+- **[[Environment Variables Reference]]** - Complete environment variable reference
 - **[[Security Configuration]]** - Secure your production deployment
 
 ## Configuration
@@ -17,9 +17,10 @@ Documentation for installing, configuring, and using Caddy Proxy Manager.
 
 ## Using Caddy Proxy Manager
 
-- **[[Feature Guide Proxy Hosts]]** - Set up reverse proxies
+- **[[Feature Guide Proxy Hosts]]** - Set up reverse proxies, load balancing, and list filtering
 - **[[Feature Guide Geo Blocking]]** - Block traffic by country, continent, ASN, CIDR, or IP
-- **[[Feature Guide Access Lists]]** - HTTP basic auth protection
+- **[[Feature Guide Access Lists]]** - HTTP basic auth with multi-account lists
+- **[[Feature Guide Audit Log]]** - Search and page through configuration history
 
 ## When Things Go Wrong
 

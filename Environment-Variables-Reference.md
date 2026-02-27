@@ -1,6 +1,6 @@
 # Environment Variables Reference
 
-All 27 configuration variables for Caddy Proxy Manager, including the ones you actually need to set and the ones that just work out of the box.
+Configuration variables for Caddy Proxy Manager, including the ones you actually need to set and the ones that just work out of the box.
 
 ## Table of Contents
 
@@ -270,6 +270,44 @@ CERTS_DIRECTORY="/custom/cert/path"
 - Created automatically if doesn't exist
 
 **Source:** `src/lib/caddy.ts`
+
+---
+
+### CADDY_CERTS_DIR
+
+**Description:** Directory scanned for Caddy-managed ACME certificate metadata (issuer/expiry in Certificates page).
+
+| Property | Value |
+|----------|-------|
+| **Type** | String (directory path) |
+| **Required** | No |
+| **Default** | `/caddy-data/caddy/certificates` |
+| **Environment** | All |
+
+**Usage:**
+- ACME certificate issuer parsing
+- ACME certificate expiry parsing
+- Certificates page ACME metadata display
+
+**Example:**
+```bash
+# Default Docker Compose mount target
+CADDY_CERTS_DIR="/caddy-data/caddy/certificates"
+
+# Custom deployment path
+CADDY_CERTS_DIR="/var/lib/caddy/certificates"
+```
+
+**Validation:** None
+
+**Related Variables:** `CADDY_API_URL`
+
+**Notes:**
+- Used by the web app only for metadata scanning
+- Directory should be mounted read-only into web container
+- If path is wrong or unreadable, ACME rows may show `No PEM`
+
+**Source:** `src/lib/acme-certs.ts`, `app/(dashboard)/certificates/page.tsx`, `docker-compose.yml:62`
 
 ---
 
