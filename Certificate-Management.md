@@ -17,7 +17,7 @@ Manage automatic ACME certificates and imported custom certificates in Caddy Pro
 
 ## How Certificates Work
 
-Caddy Proxy Manager supports two primary certificate paths:
+Caddy Proxy Manager supports three certificate paths:
 
 1. **Automatic ACME (recommended)**
 - Caddy obtains and renews certificates automatically (Let's Encrypt / ZeroSSL)
@@ -27,11 +27,15 @@ Caddy Proxy Manager supports two primary certificate paths:
 - You provide certificate PEM + private key PEM
 - Use for internal CAs, pre-issued wildcard certs, or compliance-driven workflows
 
+3. **Built-in CA certificates**
+- Generate your own CA root and issue internal client certificates
+- Useful for mTLS or testing without a third-party CA
+
 ---
 
 ## Certificates Page Overview
 
-The Certificates page has three sections:
+The Certificates page has three tabs:
 
 1. **ACME Certificates**
 - Proxy hosts currently using automatic certificate management
@@ -42,9 +46,10 @@ The Certificates page has three sections:
 - Custom certificates stored in the application database
 - Shows issuer, expiry, covered domains, and which hosts use each cert
 
-3. **Legacy Managed Certificates**
-- Older managed entries kept for compatibility
-- Shown only when present
+3. **CA Certificates**
+- Internal CA roots you have created
+- Issue and manage client certificates signed by each CA
+- Download CA cert, issue new client certs, view existing issued certs
 
 ---
 
@@ -115,13 +120,35 @@ When editing, keep certificate/key pairs matched.
 
 ---
 
-## Legacy Managed Certificates
+## CA Certificates
 
-If legacy managed entries exist, they appear in a collapsed **Legacy Managed Certificates** section.
+The built-in CA lets you create internal certificate authorities and issue client certificates.
 
-Guidance:
-- Prefer regular Caddy auto-managed certificates for new hosts
-- Keep legacy entries only when you specifically need them
+### Create a CA
+
+1. Open **Certificates → CA Certificates**.
+2. Click **Create CA Certificate**.
+3. Provide a name and optional metadata (organization, country, etc.).
+4. Click **Create**.
+
+The CA root certificate can be downloaded and installed in browsers or systems that need to trust certificates issued by this CA.
+
+### Issue a Client Certificate
+
+1. Click the menu on a CA row and select **Issue Client Certificate**.
+2. Provide a name (used as the Common Name).
+3. Click **Issue**.
+4. Download the issued certificate and private key — they are not stored server-side after download.
+
+### Manage Issued Certificates
+
+Click **View Issued Certs** on a CA row to list all certificates issued by that CA, including expiry status.
+
+### When to use the built-in CA
+
+- mTLS (mutual TLS) between services inside a trusted network
+- Internal testing without purchasing a certificate
+- Short-lived client credentials that need to be revoked quickly
 
 ---
 

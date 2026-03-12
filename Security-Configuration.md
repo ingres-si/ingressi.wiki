@@ -330,37 +330,40 @@ ufw allow from 1.2.3.4 to any port 3000
 
 ---
 
-## Multi-Instance Limitations
+## Multi-Instance Deployments
 
-### Current Limitations
+### Instance Sync (Master/Slave)
 
-Caddy Proxy Manager is designed for **single-instance deployment** currently.
+Caddy Proxy Manager supports a master/slave configuration via **Instance Sync**.
 
-**Limitations:**
-1. **Rate limiting:** In-memory only, not shared across instances
-2. **Session storage:** Per-instance session storage
-3. **Database:** SQLite doesn't support concurrent writers well
-4. **Caddy API:** Single Caddy instance management
+The master pushes proxy hosts, certificates, access lists, and settings to each slave on every configuration change. User accounts are **not** synced.
 
-### High Availability Considerations
+```bash
+# Master
+INSTANCE_MODE=master
+INSTANCE_SLAVES='[{"name":"replica","url":"https://replica.example.com","token":"<32-char-token>"}]'
 
-**Not recommended currently:**
-- Load balancing multiple instances
-- Active-active deployments
-- Shared SQLite database
+# Slave
+INSTANCE_MODE=slave
+INSTANCE_SYNC_TOKEN=<32-char-token>
+```
 
-**Future improvements planned:**
-- Redis session storage
-- PostgreSQL/MySQL support
-- Distributed rate limiting
+See [[Environment Variables Reference]] for the full list of `INSTANCE_*` variables.
+
+### Remaining Limitations
+
+Even with instance sync, some limitations apply:
+
+1. **Rate limiting** — In-memory only, not shared across instances
+2. **Session storage** — Per-instance; logging into master does not log you into slaves
+3. **Database** — SQLite; only one writer at a time per instance
+4. **Caddy API** — Each instance manages its own Caddy process
+
+Active-active deployments (load-balanced identical nodes sharing state) are not supported. The master/slave model is one-way push: only the master manages configuration.
 
 ### Single Instance HA
 
-**Recommended for high availability:**
-1. Use Docker with restart policies
-2. Monitor with health checks
-3. Automated backups
-4. Standby instance (manual failover)
+For simpler deployments, run one instance with Docker restart policies:
 
 ```yaml
 services:

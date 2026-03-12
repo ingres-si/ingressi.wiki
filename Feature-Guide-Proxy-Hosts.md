@@ -112,6 +112,18 @@ Two DNS-related options are available per host:
 
 Per-host Authentik forward-auth settings can be enabled for protected routes, including copied identity headers and trusted proxies.
 
+### WAF (Web Application Firewall)
+
+Enable the WAF per host in the host dialog. Three options:
+
+- **Disabled** — WAF off for this host, regardless of global setting
+- **Global** — use the global WAF settings (default)
+- **Custom** — override with host-specific WAF settings (enable/disable, OWASP CRS, custom directives)
+
+Custom mode also supports per-host rule suppression. Events from this host appear in **WAF → Events** filtered by host.
+
+See [[Feature Guide WAF]] for full WAF setup.
+
 ### Geo Blocking
 
 Configure allow/block rules by:
