@@ -406,7 +406,7 @@ caddy-proxy-manager/
 - **Runtime:** React 19
 - **Language:** TypeScript
 - **Database:** SQLite with Drizzle ORM
-- **UI:** Material-UI (MUI)
+- **UI:** shadcn/ui with Tailwind CSS
 - **Forms:** React Hook Form
 - **Authentication:** NextAuth.js
 - **Proxy Server:** Caddy
@@ -426,7 +426,7 @@ caddy-proxy-manager/
 **Components:**
 - React Server Components by default
 - Client Components when needed (forms, interactivity)
-- Material-UI for consistent design
+- shadcn/ui + Tailwind CSS for consistent design
 
 ---
 
@@ -479,7 +479,8 @@ db.execute(`SELECT * FROM proxy_hosts WHERE id = ${id}`);
 
 - [Next.js Documentation](https://nextjs.org/docs)
 - [Drizzle ORM Documentation](https://orm.drizzle.team)
-- [Material-UI Documentation](https://mui.com)
+- [shadcn/ui Documentation](https://ui.shadcn.com)
+- [Tailwind CSS Documentation](https://tailwindcss.com/docs)
 - [Caddy Documentation](https://caddyserver.com/docs/)
 
 ### Communication

@@ -18,6 +18,7 @@ Documentation for installing, configuring, and using Caddy Proxy Manager.
 ## Using Caddy Proxy Manager
 
 - **[[Feature Guide Proxy Hosts]]** - Set up reverse proxies, load balancing, and list filtering
+- **[[Feature Guide L4 Proxy Hosts]]** - Layer 4 TCP/UDP stream proxying with SNI matching and health checks
 - **[[Feature Guide WAF]]** - Web Application Firewall with OWASP CRS, rule suppression, and event log
 - **[[Feature Guide Geo Blocking]]** - Block traffic by country, continent, ASN, CIDR, or IP
 - **[[Feature Guide Access Lists]]** - HTTP basic auth with multi-account lists
