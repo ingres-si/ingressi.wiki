@@ -1,0 +1,104 @@
+# Feature Guide: Analytics
+
+View traffic metrics, geographic distribution, and blocked request details for your proxy hosts.
+
+## Table of Contents
+
+1. [Overview](#overview)
+2. [Traffic Timeline](#traffic-timeline)
+3. [Geographic Map](#geographic-map)
+4. [Protocol Breakdown](#protocol-breakdown)
+5. [User Agents](#user-agents)
+6. [Blocked Requests](#blocked-requests)
+7. [Filtering](#filtering)
+
+---
+
+## Overview
+
+The Analytics page (`/analytics`) provides a real-time view of traffic flowing through your proxy hosts. Data is parsed from Caddy's structured access logs.
+
+Key metrics displayed at the top:
+- **Total requests** in the selected time range
+- **Unique client IPs**
+- **Blocked request percentage** (geo blocking + WAF)
+- **Bytes served**
+
+---
+
+## Traffic Timeline
+
+An interactive time-series chart showing request volume over the selected period. The chart splits traffic into allowed and blocked requests so you can spot anomalies.
+
+### Time ranges
+
+Select from preset ranges or define a custom window:
+
+| Preset | Window |
+|--------|--------|
+| 1h | Last hour |
+| 12h | Last 12 hours |
+| 24h | Last 24 hours |
+| 7d | Last 7 days |
+| 30d | Last 30 days |
+| Custom | Pick start and end date/time |
+
+---
+
+## Geographic Map
+
+An interactive world map showing request volume by country. Countries are colour-coded by traffic density. Click a country to see its request count and breakdown.
+
+Requires MaxMind GeoLite2 databases. See [[Feature Guide Geo Blocking]] for GeoIP setup.
+
+---
+
+## Protocol Breakdown
+
+Pie chart showing HTTP vs HTTPS request distribution with percentages.
+
+---
+
+## User Agents
+
+Parsed user agent statistics showing the most common browsers, crawlers, and tools:
+
+- **Browsers:** Chrome, Firefox, Safari, Edge, Opera, etc.
+- **Crawlers:** Googlebot, Bingbot, etc.
+- **Tools:** curl, Python requests, wget, etc.
+
+---
+
+## Blocked Requests
+
+A paginated table of blocked requests showing:
+- Timestamp
+- Client IP and country
+- Requested host and URI
+- Block reason (geo blocking or WAF rule)
+
+This combines data from both the geo blocker and the WAF.
+
+---
+
+## Filtering
+
+### Multi-host filtering
+
+Select one or more proxy hosts to scope the analytics view. By default, all hosts are included.
+
+### Time range
+
+All charts and tables update when you change the time range. The selected range is preserved in the URL for bookmarking.
+
+---
+
+## Related Documentation
+
+- [[Feature Guide WAF]]
+- [[Feature Guide Geo Blocking]]
+- [[Feature Guide Proxy Hosts]]
+
+---
+
+**Need help?** [Open an issue](https://github.com/fuomag9/caddy-proxy-manager/issues) with details about what you expected to see.

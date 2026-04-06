@@ -39,7 +39,7 @@ The Certificates page has three tabs:
 
 1. **ACME Certificates**
 - Proxy hosts currently using automatic certificate management
-- Shows domains, issuer, expiry, and host status
+- Shows domains and host enabled/disabled status
 - Server-side paginated
 
 2. **Imported Certificates**
@@ -60,28 +60,9 @@ The Certificates page has three tabs:
 For each auto-managed proxy host, the table displays:
 - Proxy host name
 - Domains
-- Issuer
-- Expiry status (`Expires ...`, `Expired ...`, or `No PEM`)
-- Host enabled/disabled state
+- Host enabled/disabled status
 
-### Where issuer/expiry data comes from
-
-The web service scans Caddy's certificate files (`.crt`) and parses X.509 metadata.
-
-Default path scanned in the web container:
-```
-/caddy-data/caddy/certificates
-```
-
-In Docker Compose deployments, this is available via a read-only volume mount:
-```
-caddy-data:/caddy-data:ro
-```
-
-For custom deployments, ensure the web process can read Caddy's certificate storage and optionally set:
-```
-CADDY_CERTS_DIR=/path/to/caddy/certificates
-```
+Caddy manages ACME certificate issuance and renewal entirely on its own. The ACME tab lists which proxy hosts use automatic certificates so you can verify coverage.
 
 ### Pagination
 
@@ -199,18 +180,6 @@ Recommendations:
 ---
 
 ## Troubleshooting
-
-### ACME row shows `No PEM`
-
-Possible causes:
-- Certificate not issued yet
-- Web service cannot read Caddy certificate files
-- Domain not present in parsed SAN entries
-
-Checks:
-1. Confirm Caddy has issued certs for the host
-2. Confirm web container has `caddy-data:/caddy-data:ro`
-3. If custom deployment, verify `CADDY_CERTS_DIR`
 
 ### Certificate issuance fails
 
