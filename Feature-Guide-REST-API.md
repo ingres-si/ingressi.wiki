@@ -74,12 +74,20 @@ Admin users can view and delete any token. Non-admin users can only manage their
 | Certificates | GET, POST, PUT, DELETE | `/api/v1/certificates` |
 | CA Certificates | GET, POST, PUT, DELETE | `/api/v1/ca-certificates` |
 | Client Certificates | GET, POST, DELETE | `/api/v1/client-certificates` |
+| Client Cert Roles | GET | `/api/v1/client-certificates/:id/roles` |
 | Access Lists | GET, POST, PUT, DELETE | `/api/v1/access-lists` |
 | Access List Entries | GET, POST, DELETE | `/api/v1/access-lists/:id/entries` |
 | Settings | GET, POST | `/api/v1/settings/:group` |
 | Instances | GET, POST, PUT, DELETE | `/api/v1/instances` |
 | Instance Sync | POST | `/api/v1/instances/sync` |
-| Users | GET, POST, PUT | `/api/v1/users` |
+| Users | GET, POST, PUT, DELETE | `/api/v1/users` |
+| Groups | GET, POST, PATCH, DELETE | `/api/v1/groups` |
+| Group Members | POST, DELETE | `/api/v1/groups/:id/members` |
+| mTLS Roles | GET, POST, PUT, DELETE | `/api/v1/mtls-roles` |
+| mTLS Role Certs | POST, DELETE | `/api/v1/mtls-roles/:id/certificates` |
+| mTLS Access Rules | GET, POST, PUT, DELETE | `/api/v1/proxy-hosts/:id/mtls-access-rules` |
+| Forward Auth Access | GET, PUT | `/api/v1/proxy-hosts/:id/forward-auth-access` |
+| Forward Auth Sessions | GET, DELETE | `/api/v1/forward-auth-sessions` |
 | Audit Log | GET | `/api/v1/audit-log` |
 | Caddy Apply | POST | `/api/v1/caddy/apply` |
 
@@ -143,6 +151,9 @@ curl -s -H "Authorization: Bearer $TOKEN" \
 
 - [[Environment Variables Reference]]
 - [[Feature Guide Proxy Hosts]]
+- [[Feature Guide Forward Auth]] - Forward auth session and access endpoints
+- [[Feature Guide User Management]] - User and group management endpoints
+- [[Feature Guide mTLS RBAC]] - mTLS role and access rule endpoints
 - [[Security Configuration]]
 
 ---
