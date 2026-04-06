@@ -108,9 +108,25 @@ Two DNS-related options are available per host:
 - **DNS Resolver**: set explicit resolver(s), optional fallback resolver(s), and timeout
 - **Upstream DNS Resolution**: override pinning behavior (`ipv4`, `ipv6`, `both`) when upstream hostnames are resolved on apply
 
+### Forward Auth Portal
+
+Enable the built-in forward auth to protect a host with CPM's login portal. Choose which users and/or groups may access the host. No external IdP required.
+
+See [[Feature Guide Forward Auth]] for full setup.
+
 ### Authentik Integration
 
 Per-host Authentik forward-auth settings can be enabled for protected routes, including copied identity headers and trusted proxies.
+
+### Location Rules
+
+Add path-based routing rules to send different URL paths to different upstreams. For example, `/api/*` to one backend and `/ws/*` to another. Each rule specifies a path prefix and one or more upstream targets.
+
+### mTLS RBAC
+
+When mTLS is enabled, you can add path-based access rules that restrict which client certificates (by role or individually) can reach specific URL paths.
+
+See [[Feature Guide mTLS RBAC]] for full setup.
 
 ### WAF (Web Application Firewall)
 

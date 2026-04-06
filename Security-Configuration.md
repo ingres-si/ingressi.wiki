@@ -452,12 +452,30 @@ services:
 
 ---
 
+## User Roles
+
+CPM enforces a three-tier role system:
+
+- **Viewer** — Dashboard login and forward-auth access only
+- **User** — Same as Viewer (intended for forward auth users)
+- **Admin** — Full access to all features, settings, API, and user management
+
+New users (including OAuth sign-ups) default to **user**. Only admins can promote users.
+
+Non-admin users see only the welcome page — no stats, traffic data, analytics, audit log, or configuration.
+
+See [[Feature Guide User Management]] for details.
+
+---
+
 ## Related Documentation
 
 - [[Environment Variables Reference]] - Security-related variables
 - [[Installation Guide]] - Secure installation steps
 - [[Rootless Docker Operation]] - Non-root container security
 - [[OAuth Authentication Setup]] - SSO security
+- [[Feature Guide User Management]] - User roles and account management
+- [[Feature Guide Forward Auth]] - Built-in forward auth portal
 
 ---
 

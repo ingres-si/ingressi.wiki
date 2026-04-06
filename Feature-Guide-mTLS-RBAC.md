@@ -1,0 +1,177 @@
+# Feature Guide: mTLS Role-Based Access Control
+
+Control which client certificates can access which paths on mTLS-protected proxy hosts.
+
+## Table of Contents
+
+1. [Overview](#overview)
+2. [Concepts](#concepts)
+3. [Setup Walkthrough](#setup-walkthrough)
+4. [Path-Based Access Rules](#path-based-access-rules)
+5. [Trust Models](#trust-models)
+6. [Revocation Behaviour](#revocation-behaviour)
+7. [REST API](#rest-api)
+8. [Troubleshooting](#troubleshooting)
+
+---
+
+## Overview
+
+Basic mTLS lets any client certificate signed by a trusted CA access the proxy host. mTLS RBAC adds fine-grained control:
+
+- **Roles** — Named groups of client certificates (e.g. "ops", "developers", "monitoring").
+- **Cert-to-role assignment** — Assign issued client certificates to one or more roles.
+- **Path-based access rules** — Restrict URL paths to specific roles or individual certificates.
+
+This lets you host multiple services behind one domain and control who reaches what.
+
+---
+
+## Concepts
+
+### Roles
+
+A role is a named label attached to one or more client certificates. Roles are managed on the **Certificates → CA / mTLS** tab under **Roles**.
+
+### Access rules
+
+An access rule ties a path pattern to allowed roles and/or individual certificates. Rules are configured per proxy host in the mTLS RBAC section.
+
+Each rule has:
+- **Path pattern** — Caddy path matcher (e.g. `/admin/*`, `/api/v1/*`, `/*`)
+- **Allowed roles** — Roles whose certificates may access this path
+- **Allowed certificates** — Individual certificates (in addition to roles)
+- **Deny all** — Explicitly block all access to this path
+
+Rules are evaluated by priority (highest first). Paths without a matching rule fall through to a default allow (any valid mTLS cert).
+
+---
+
+## Setup Walkthrough
+
+### 1. Issue client certificates
+
+On the **Certificates → CA / mTLS** tab:
+1. Generate a CA if you haven't already.
+2. Issue client certificates for your users/services.
+
+### 2. Create roles
+
+On the same page, switch to the **Roles** tab:
+1. Click **Create Role**.
+2. Name it (e.g. "ops").
+3. Assign certificates to the role.
+
+### 3. Configure the proxy host
+
+Edit the proxy host and enable mTLS:
+1. Select trusted certificates or roles (the new trust model).
+2. In the **mTLS RBAC** section, add path-based access rules.
+3. Save.
+
+### 4. Test
+
+Use `curl` with a client certificate:
+```bash
+curl --cert client.pem --key client-key.pem https://app.example.com/admin/
+```
+
+A certificate in the "ops" role accessing `/admin/*` (if allowed) returns 200. A certificate not in the allowed set returns 403.
+
+---
+
+## Path-Based Access Rules
+
+Rules are enforced at the HTTP layer (after the TLS handshake) using Caddy CEL expressions that match the client certificate's fingerprint.
+
+### Rule priority
+
+Rules are ordered by priority (descending). The first matching rule wins. If no rule matches a path, any valid mTLS certificate is allowed through (backward-compatible default).
+
+### Deny-all rules
+
+A deny-all rule blocks every client certificate for the matched path, regardless of roles. Use this for paths that should never be accessed via the proxy (e.g. internal health endpoints).
+
+### Example configuration
+
+| Priority | Path | Allowed | Effect |
+|----------|------|---------|--------|
+| 100 | `/admin/*` | Role: ops | Only "ops" certs reach admin |
+| 90 | `/api/*` | Role: ops, Role: developers | Both roles reach API |
+| 80 | `/internal/*` | Deny all | No cert can access /internal |
+| — | `/*` | (default) | Any valid cert passes |
+
+---
+
+## Trust Models
+
+CPM supports two trust models for mTLS on a proxy host:
+
+### Cert-based trust (new model)
+
+Select individual certificates or roles. CPM derives the CAs automatically and pins to the selected leaf certificates. This is more restrictive — only the explicitly selected certificates pass the TLS handshake.
+
+### CA-based trust (legacy model)
+
+Select entire CAs. Any non-revoked certificate signed by those CAs passes the TLS handshake. RBAC rules then control path-level access.
+
+The cert-based model is recommended for new setups.
+
+---
+
+## Revocation Behaviour
+
+When a client certificate is revoked:
+
+1. The certificate is removed from the active leaf cert list.
+2. Caddy config is regenerated and applied immediately.
+3. The revoked certificate can no longer complete the TLS handshake.
+
+**Fail-closed**: If all certificates for a CA are revoked, all connections to that domain are rejected. CPM does not silently downgrade to no-mTLS.
+
+---
+
+## REST API
+
+mTLS RBAC is fully manageable via the REST API (admin only):
+
+- `GET /api/v1/mtls-roles` — List all roles
+- `POST /api/v1/mtls-roles` — Create a role
+- `PUT /api/v1/mtls-roles/:id` — Update a role
+- `DELETE /api/v1/mtls-roles/:id` — Delete a role
+- `GET /api/v1/mtls-roles/:id/certificates` — List certificates in a role
+- `PUT /api/v1/mtls-roles/:id/certificates` — Set certificate assignments
+- `GET /api/v1/proxy-hosts/:id/access-rules` — List access rules for a host
+- `PUT /api/v1/proxy-hosts/:id/access-rules` — Set access rules for a host
+
+See `/api-docs` for full schemas.
+
+---
+
+## Troubleshooting
+
+### 403 on a path that should be allowed
+
+1. Check the certificate's fingerprint matches an allowed role or direct cert in the rule.
+2. Verify rule priority — a higher-priority deny rule may be matching first.
+3. Confirm the certificate is assigned to the correct role on the Roles tab.
+
+### TLS handshake failure after revoking all certs
+
+This is expected (fail-closed). Re-issue a certificate or change the proxy host's trust configuration.
+
+### Certificate not appearing in role assignment
+
+Only non-revoked certificates from managed CAs appear. Check the certificate's status on the CA / mTLS tab.
+
+---
+
+## Related Documentation
+
+- [[Certificate Management]] - CA and certificate operations
+- [[Feature Guide Proxy Hosts]] - Proxy host configuration
+- [[Security Configuration]] - Production security hardening
+
+---
+
+**Need help?** [Open an issue](https://github.com/fuomag9/caddy-proxy-manager/issues) with your mTLS configuration and Caddy logs.

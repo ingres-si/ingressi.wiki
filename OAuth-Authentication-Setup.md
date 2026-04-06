@@ -469,10 +469,22 @@ Future feature - currently linked accounts cannot be unlinked via UI.
 
 ---
 
+## OAuth and Forward Auth
+
+OAuth login is also available on the forward auth login portal. When a user accesses a forward-auth-protected proxy host and is redirected to the CPM login portal, they can sign in with OAuth instead of credentials.
+
+This means OAuth users can access forward-auth-protected apps without needing a separate password — as long as they are in the host's access list (directly or via a group).
+
+See [[Feature Guide Forward Auth]] for details.
+
+---
+
 ## Related Documentation
 
 - [[Environment Variables Reference]] - OAuth variable documentation
 - [[Security Configuration]] - OAuth security considerations
+- [[Feature Guide Forward Auth]] - Forward auth portal (uses OAuth login)
+- [[Feature Guide User Management]] - User roles and OAuth user management
 - [[Installation Guide]] - Initial setup
 - [[Troubleshooting]] - General troubleshooting
 
