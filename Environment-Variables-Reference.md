@@ -8,11 +8,12 @@ Configuration variables for Caddy Proxy Manager, including the ones you actually
 2. [Application Configuration](#application-configuration)
 3. [OAuth2/OIDC Authentication](#oauth2oidc-authentication)
 4. [Rate Limiting](#rate-limiting)
-5. [Rootless Docker Operation](#rootless-docker-operation)
-6. [Internal/Build Variables](#internalbuild-variables)
-7. [Database-Persisted Settings](#database-persisted-settings)
-8. [Environment Variable Checklist](#environment-variable-checklist)
-9. [Troubleshooting](#troubleshooting-1)
+5. [ClickHouse Analytics](#clickhouse-analytics)
+6. [Rootless Docker Operation](#rootless-docker-operation)
+7. [Internal/Build Variables](#internalbuild-variables)
+8. [Database-Persisted Settings](#database-persisted-settings)
+9. [Environment Variable Checklist](#environment-variable-checklist)
+10. [Troubleshooting](#troubleshooting-1)
 
 ---
 
@@ -1062,6 +1063,63 @@ services:
 
 ---
 
+## ClickHouse Analytics
+
+Analytics data (traffic events, WAF events) is stored in ClickHouse — a columnar database optimised for fast aggregation queries. Data is automatically retained for 90 days via ClickHouse TTL; no manual cleanup is needed.
+
+### CLICKHOUSE_PASSWORD
+
+Password for the ClickHouse analytics database. **Required.**
+
+Generate one:
+```bash
+openssl rand -base64 32
+```
+
+Example:
+```bash
+CLICKHOUSE_PASSWORD="your-secure-clickhouse-password"
+```
+
+**Important:** This password is shared between the `web` and `clickhouse` containers via Docker Compose. Changing it requires recreating both containers.
+
+---
+
+### CLICKHOUSE_URL
+
+HTTP endpoint for the ClickHouse server.
+
+| | |
+|---|---|
+| **Default** | `http://clickhouse:8123` |
+| **Required** | No |
+
+Only change this if you're running an external ClickHouse instance instead of the bundled container.
+
+---
+
+### CLICKHOUSE_USER
+
+Username for ClickHouse authentication.
+
+| | |
+|---|---|
+| **Default** | `cpm` |
+| **Required** | No |
+
+---
+
+### CLICKHOUSE_DB
+
+ClickHouse database name for analytics tables.
+
+| | |
+|---|---|
+| **Default** | `analytics` |
+| **Required** | No |
+
+---
+
 ## Rootless Docker Operation
 
 Run containers as non-root users for improved security. These are Docker **build arguments** that must be set before building the images.
@@ -1392,6 +1450,7 @@ Configured via: Settings → Logging
 SESSION_SECRET="<32+ character random string>"
 ADMIN_USERNAME="admin"
 ADMIN_PASSWORD="<12+ chars, mixed case, numbers, special>"
+CLICKHOUSE_PASSWORD="<random string, openssl rand -base64 32>"
 
 # Recommended
 BASE_URL="https://your-domain.com"

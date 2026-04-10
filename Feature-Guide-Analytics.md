@@ -16,7 +16,7 @@ View traffic metrics, geographic distribution, and blocked request details for y
 
 ## Overview
 
-The Analytics page (`/analytics`) provides a real-time view of traffic flowing through your proxy hosts. Data is parsed from Caddy's structured access logs.
+The Analytics page (`/analytics`) provides a real-time view of traffic flowing through your proxy hosts. Data is parsed from Caddy's structured access logs and stored in ClickHouse, a columnar database optimised for fast aggregation over millions of rows. Data is automatically retained for 90 days via ClickHouse TTL.
 
 Key metrics displayed at the top:
 - **Total requests** in the selected time range
@@ -93,11 +93,29 @@ All charts and tables update when you change the time range. The selected range 
 
 ---
 
+## Architecture
+
+Analytics uses a dedicated ClickHouse container for storage. The log parser reads Caddy's access logs every 30 seconds and inserts events into ClickHouse. All analytics API queries run against ClickHouse, keeping the main SQLite database free for application config and auth.
+
+| Component | Storage |
+|-----------|---------|
+| Traffic events | ClickHouse (`traffic_events`) |
+| WAF events | ClickHouse (`waf_events`) |
+| Log parser state (file offsets) | SQLite |
+| App config, users, proxy hosts | SQLite |
+
+**Data retention:** 90 days, enforced automatically by ClickHouse TTL. No manual cleanup needed.
+
+**Configuration:** Set `CLICKHOUSE_PASSWORD` in your `.env` file. See [[Environment Variables Reference#ClickHouse Analytics]] for all options.
+
+---
+
 ## Related Documentation
 
 - [[Feature Guide WAF]]
 - [[Feature Guide Geo Blocking]]
 - [[Feature Guide Proxy Hosts]]
+- [[Environment Variables Reference]]
 
 ---
 

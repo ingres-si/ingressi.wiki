@@ -53,8 +53,9 @@ cp .env.example .env
 Edit `.env` with secure credentials:
 
 ```bash
-# Generate secure session secret
+# Generate secure secrets
 export SESSION_SECRET=$(openssl rand -base64 32)
+export CLICKHOUSE_PASSWORD=$(openssl rand -base64 32)
 
 # Set admin credentials
 export ADMIN_USERNAME="admin"
@@ -76,6 +77,7 @@ vi .env
 - `SESSION_SECRET` - 32+ characters, generated with `openssl rand -base64 32`
 - `ADMIN_USERNAME` - Admin login username
 - `ADMIN_PASSWORD` - 12+ chars with uppercase, lowercase, numbers, and special characters
+- `CLICKHOUSE_PASSWORD` - ClickHouse analytics database password, generated with `openssl rand -base64 32`
 
 See [[Environment Variables Reference]] for complete variable documentation.
 
