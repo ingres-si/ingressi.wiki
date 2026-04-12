@@ -26,6 +26,16 @@ The flow:
 
 OIDC auto-discovery means you usually just need to set the issuer URL and it figures out the rest.
 
+### Configuring via UI (Recommended)
+
+As of 1.0-RC, OAuth providers can be added and managed from **Settings → OAuth Providers** in the admin dashboard. This is the recommended approach:
+
+1. Navigate to **Settings → OAuth Providers** and click **Add Provider**
+2. Fill in the provider name, client ID, client secret, and issuer URL
+3. The **Callback URL** is displayed for each provider — copy it and add it to your OAuth provider's allowed redirect URIs
+
+Environment-configured providers (`OAUTH_*` env vars) appear as read-only "ENV" entries and can be enabled/disabled from the UI but not edited.
+
 ---
 
 ## Supported Providers
@@ -111,7 +121,7 @@ See [[Environment Variables Reference]] for detailed documentation.
    - Name: `Caddy Proxy Manager`
    - Authorization flow: `default-provider-authorization-implicit-consent`
    - Client type: `Confidential`
-   - Redirect URIs: `{BASE_URL}/api/auth/callback/oauth2`
+   - Redirect URIs: `{BASE_URL}/api/auth/oauth2/callback/{provider-id}`
      - Example: `https://proxy.example.com/api/auth/callback/oauth2`
 
 4. Click "Create"
@@ -171,7 +181,7 @@ docker compose restart web
 1. Access Type: `confidential`
 2. Valid Redirect URIs:
    ```
-   {BASE_URL}/api/auth/callback/oauth2
+   {BASE_URL}/api/auth/oauth2/callback/{provider-id}
    ```
 3. Save
 
@@ -212,7 +222,7 @@ OAUTH_ISSUER="https://keycloak.example.com/realms/master"
 
 1. Allowed Callback URLs:
    ```
-   {BASE_URL}/api/auth/callback/oauth2
+   {BASE_URL}/api/auth/oauth2/callback/{provider-id}
    ```
 
 2. Save
@@ -243,7 +253,7 @@ For any OIDC-compliant provider:
 **Step 1: Create OAuth Client**
 
 1. Create OAuth2/OIDC client in your provider
-2. Set redirect URI: `{BASE_URL}/api/auth/callback/oauth2`
+2. Set redirect URI: `{BASE_URL}/api/auth/oauth2/callback/{provider-id}`
 3. Get client ID and secret
 
 **Step 2: Find OIDC Discovery URL**
@@ -274,16 +284,23 @@ The redirect URI is where the OAuth provider sends users after authentication.
 ### Format
 
 ```
-{BASE_URL}/api/auth/callback/oauth2
+{BASE_URL}/api/auth/oauth2/callback/{provider-id}
 ```
+
+The `{provider-id}` is unique per provider:
+- **UI-created providers:** a random UUID (e.g. `a1b2c3d4-...`)
+- **Environment-configured providers:** derived from `OAUTH_PROVIDER_NAME` (lowercased slug with hash suffix, e.g. `authentik-QXV0aG`)
+
+The exact callback URL for each provider is displayed in **Settings → OAuth Providers**.
 
 ### Examples
 
 ```
-http://localhost:3000/api/auth/callback/oauth2
-https://proxy.example.com/api/auth/callback/oauth2
-https://192.168.1.100:3000/api/auth/callback/oauth2
+https://proxy.example.com/api/auth/oauth2/callback/a1b2c3d4-e5f6-7890-abcd-ef1234567890
+https://proxy.example.com/api/auth/oauth2/callback/authentik-QXV0aG
 ```
+
+> **Upgrading from < 1.0-RC:** The old callback URL format (`/api/auth/callback/oauth2`) no longer works. You must update the redirect URI in your OAuth provider to the new format.
 
 ### Important Notes
 
@@ -342,11 +359,7 @@ Enable with `OAUTH_ALLOW_AUTO_LINKING=true`
 
 ### Unlinking Accounts
 
-Future feature - currently linked accounts cannot be unlinked via UI.
-
-**Workaround:**
-- Reset password from profile
-- Database-level unlinking (advanced)
+Users can unlink their OAuth account from the **Profile** page, provided they have a password set first. This removes all OAuth account links and reverts to credentials-only login.
 
 ---
 

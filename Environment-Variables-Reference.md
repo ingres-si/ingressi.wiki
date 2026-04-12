@@ -107,7 +107,7 @@ BASE_URL="http://192.168.1.100:3000"
 
 **Related Variables:**
 - `OAUTH_AUTHORIZATION_URL` - OAuth redirects use this base
-- Automatically sets `NEXTAUTH_URL` internally
+- Used by Better Auth as the canonical base URL for callbacks
 
 **Notes:**
 - Include protocol (http:// or https://)
@@ -578,11 +578,51 @@ OAUTH_ALLOW_AUTO_LINKING=false
 
 ## Rate Limiting
 
-Login rate limiting prevents brute force attacks by limiting failed login attempts.
+Login rate limiting is handled by Better Auth's built-in rate limiter. The legacy `LOGIN_*` variables are still used for the password change endpoint rate limiter only.
 
-### LOGIN_MAX_ATTEMPTS
+### AUTH_RATE_LIMIT_ENABLED
 
-**Description:** Maximum failed login attempts before rate limiting kicks in.
+**Description:** Enable or disable Better Auth's built-in rate limiting for all auth endpoints (login, signup, session, etc.).
+
+| Property | Value |
+|----------|-------|
+| **Type** | Boolean string |
+| **Required** | No |
+| **Default** | `true` (enabled unless set to `"false"`) |
+| **Environment** | All |
+
+**Example:**
+```bash
+AUTH_RATE_LIMIT_ENABLED=true
+AUTH_RATE_LIMIT_ENABLED=false  # Not recommended
+```
+
+---
+
+### AUTH_RATE_LIMIT_WINDOW
+
+**Description:** Time window (in seconds) for the rate limit counter.
+
+| Property | Value |
+|----------|-------|
+| **Type** | Number (seconds) |
+| **Required** | No |
+| **Default** | `60` |
+| **Environment** | All |
+
+**Example:**
+```bash
+AUTH_RATE_LIMIT_WINDOW=60    # 1 minute
+AUTH_RATE_LIMIT_WINDOW=120   # 2 minutes
+```
+
+**Related Variables:** AUTH_RATE_LIMIT_MAX
+
+---
+
+### AUTH_RATE_LIMIT_MAX
+
+**Description:** Maximum number of auth requests allowed per window before rate limiting kicks in.
 
 | Property | Value |
 |----------|-------|
@@ -593,92 +633,54 @@ Login rate limiting prevents brute force attacks by limiting failed login attemp
 
 **Example:**
 ```bash
-LOGIN_MAX_ATTEMPTS=5
-LOGIN_MAX_ATTEMPTS=10
-LOGIN_MAX_ATTEMPTS=3  # More strict
+AUTH_RATE_LIMIT_MAX=5
+AUTH_RATE_LIMIT_MAX=10   # More lenient
+AUTH_RATE_LIMIT_MAX=3    # More strict
 ```
 
-**Validation:** Must be positive integer
-
-**Related Variables:**
-- LOGIN_WINDOW_MS
-- LOGIN_BLOCK_MS
+**Related Variables:** AUTH_RATE_LIMIT_WINDOW
 
 **Notes:**
 - In-memory tracking (not suitable for multi-instance deployments)
-- Resets after LOGIN_WINDOW_MS expires
-- Tracked per username/IP combination
-- Default: 5 attempts in 5 minutes = blocked for 15 minutes
+- Applies to all auth endpoints (login, signup, session, etc.)
+- After the window expires, the counter resets
 
-**Source:** `src/lib/rate-limit.ts:13`
+**Source:** `src/lib/auth-server.ts`
 
 ---
 
-### LOGIN_WINDOW_MS
+### AUTH_TRUST_HOST
 
-**Description:** Time window (milliseconds) for counting failed attempts.
+**Description:** Trust the incoming `Host` header for URL construction (callback URLs, etc.). Only enable behind reverse proxies that rewrite the `Host` header without setting `X-Forwarded-Host`.
 
 | Property | Value |
 |----------|-------|
-| **Type** | Number (milliseconds) |
+| **Type** | Boolean string |
 | **Required** | No |
-| **Default** | `300000` (5 minutes) |
+| **Default** | `false` |
 | **Environment** | All |
 
 **Example:**
 ```bash
-LOGIN_WINDOW_MS=300000   # 5 minutes
-LOGIN_WINDOW_MS=600000   # 10 minutes
-LOGIN_WINDOW_MS=180000   # 3 minutes
+AUTH_TRUST_HOST=true   # Only if behind a proxy that rewrites Host
 ```
 
-**Validation:** Must be positive integer
-
-**Related Variables:**
-- LOGIN_MAX_ATTEMPTS
-- LOGIN_BLOCK_MS
-
 **Notes:**
-- Time window for counting attempts
-- After window expires, counter resets
-- Example: 5 attempts in 5 minutes (default)
-- Convert minutes to ms: `minutes * 60 * 1000`
-
-**Source:** `src/lib/rate-limit.ts:14`
+- When `false` (default), Better Auth uses `BASE_URL` to construct callback URLs — this is the secure default
+- Only set to `true` if your reverse proxy rewrites the `Host` header and does not set `X-Forwarded-Host`
+- Setting to `true` in an exposed environment could allow Host header poisoning
 
 ---
 
-### LOGIN_BLOCK_MS
+### Legacy Variables (Password Change Rate Limiting)
 
-**Description:** Block duration (milliseconds) after exceeding max attempts.
+The following variables are still used for the password change endpoint (`/api/user/change-password`) rate limiter:
 
-| Property | Value |
-|----------|-------|
-| **Type** | Number (milliseconds) |
-| **Required** | No |
-| **Default** | `900000` (15 minutes) |
-| **Environment** | All |
-
-**Example:**
-```bash
-LOGIN_BLOCK_MS=900000    # 15 minutes
-LOGIN_BLOCK_MS=1800000   # 30 minutes
-LOGIN_BLOCK_MS=3600000   # 60 minutes
-```
-
-**Validation:** Must be positive integer
-
-**Related Variables:**
-- LOGIN_MAX_ATTEMPTS
-- LOGIN_WINDOW_MS
-
-**Notes:**
-- User blocked for this duration after exceeding max attempts
-- Applies to specific username/IP combination
-- After block expires, attempts reset
-- Longer blocks increase security but may frustrate legitimate users
-
-**Source:** `src/lib/rate-limit.ts:15`
+| Variable | Description | Default |
+|----------|-------------|---------|
+| `LOGIN_MAX_ATTEMPTS` | Max failed password change attempts | `5` |
+| `LOGIN_WINDOW_MS` | Time window in milliseconds | `300000` (5 min) |
+| `LOGIN_BLOCK_MS` | Block duration in milliseconds | `900000` (15 min) |
 
 ---
 
@@ -1547,11 +1549,11 @@ Example: `your-strong-password`
    BASE_URL="https://proxy.example.com"  # No trailing slash
    ```
 
-2. Configure OAuth provider redirect URI:
+2. Configure OAuth provider redirect URI (check **Settings → OAuth Providers** for the exact URL):
    ```
-   {BASE_URL}/api/auth/callback/oauth2
+   {BASE_URL}/api/auth/oauth2/callback/{provider-id}
    ```
-   Example: `https://proxy.example.com/api/auth/callback/oauth2`
+   Example: `https://proxy.example.com/api/auth/oauth2/callback/authentik-QXV0aG`
 
 3. Restart application after changing BASE_URL
 

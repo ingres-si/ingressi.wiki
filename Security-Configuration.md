@@ -145,33 +145,30 @@ python3 -c "import os; import base64; print(base64.b64encode(os.urandom(32)).dec
 
 ### Login Rate Limiting
 
-Prevents brute force attacks by limiting failed login attempts.
+Prevents brute force attacks by limiting login attempts. Powered by Better Auth's built-in rate limiter.
 
 **Default configuration:**
 - Maximum attempts: 5
-- Time window: 5 minutes
-- Block duration: 15 minutes
+- Time window: 60 seconds
 
 **How it works:**
-1. User fails login attempt
-2. Counter increments for username/IP combination
-3. After 5 failures in 5 minutes, account is blocked
-4. Block lasts 15 minutes
-5. Counter resets after block expires
+1. All auth requests count against the rate limit
+2. After 5 requests in 60 seconds, further requests are rejected with HTTP 429
+3. Counter resets after the window expires
 
 ### Custom Rate Limiting
 
 Configure via environment variables:
 
 ```bash
-# Allow more attempts
-LOGIN_MAX_ATTEMPTS=10
+# Disable rate limiting entirely (not recommended)
+AUTH_RATE_LIMIT_ENABLED=false
 
-# Longer observation window (10 minutes)
-LOGIN_WINDOW_MS=600000
+# Allow more attempts per window
+AUTH_RATE_LIMIT_MAX=10
 
-# Longer block duration (30 minutes)
-LOGIN_BLOCK_MS=1800000
+# Longer observation window (120 seconds)
+AUTH_RATE_LIMIT_WINDOW=120
 ```
 
 See [[Environment Variables Reference]] for details.
