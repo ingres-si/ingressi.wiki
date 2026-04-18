@@ -408,7 +408,7 @@ caddy-proxy-manager/
 - **Database:** SQLite with Drizzle ORM
 - **UI:** shadcn/ui with Tailwind CSS
 - **Forms:** React Hook Form
-- **Authentication:** NextAuth.js
+- **Authentication:** Better Auth
 - **Proxy Server:** Caddy
 
 ### Design Patterns

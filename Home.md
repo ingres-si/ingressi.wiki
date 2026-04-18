@@ -12,7 +12,7 @@ Documentation for installing, configuring, and using Caddy Proxy Manager.
 
 - **[[OAuth Authentication Setup]]** - Add SSO with Authentik, Keycloak, Auth0, etc.
 - **[[Certificate Management]]** - Let's Encrypt ACME and custom certificates
-- **[[Cloudflare DNS Configuration]]** - Get wildcard certificates with DNS-01
+- **[[DNS Provider Configuration]]** - Get wildcard certificates with DNS-01 (Cloudflare, Route 53, DigitalOcean, Hetzner, and more)
 - **[[Rootless Docker Operation]]** - Run containers as non-root users
 
 ## Using Caddy Proxy Manager
@@ -40,7 +40,7 @@ Documentation for installing, configuring, and using Caddy Proxy Manager.
 - [Install Caddy Proxy Manager](Installation-Guide)
 - [Configure environment variables](Environment-Variables-Reference)
 - [Set up OAuth authentication](OAuth-Authentication-Setup)
-- [Configure Cloudflare DNS-01](Cloudflare-DNS-Configuration)
+- [Configure DNS-01 providers](DNS-Provider-Configuration)
 - [Troubleshoot issues](Troubleshooting)
 
 ## External Links

@@ -377,9 +377,9 @@ Users can unlink their OAuth account from the **Profile** page, provided they ha
    BASE_URL="https://proxy.example.com"  # No trailing slash
    ```
 
-2. Verify redirect URI in OAuth provider:
+2. Verify redirect URI in OAuth provider (check **Settings → OAuth Providers** for exact URL):
    ```
-   https://proxy.example.com/api/auth/callback/oauth2
+   {BASE_URL}/api/auth/oauth2/callback/{provider-id}
    ```
 
 3. Restart containers:

@@ -391,7 +391,7 @@ services:
 
 - [ ] Enable HTTPS for web UI (reverse proxy)
 - [ ] Restrict web UI access (firewall/VPN)
-- [ ] Set up Cloudflare for DNS-01 (wildcard certs)
+- [ ] Set up a DNS provider for DNS-01 (wildcard certs) — see [[DNS Provider Configuration]]
 - [ ] Configure OAuth if using SSO
 - [ ] Enable audit logging
 - [ ] Restrict .env file permissions (chmod 600)

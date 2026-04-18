@@ -89,6 +89,8 @@ Admin users can view and delete any token. Non-admin users can only manage their
 | Forward Auth Access | GET, PUT | `/api/v1/proxy-hosts/:id/forward-auth-access` |
 | Forward Auth Sessions | GET, DELETE | `/api/v1/forward-auth-sessions` |
 | Audit Log | GET | `/api/v1/audit-log` |
+| DNS Providers | GET | `/api/v1/dns-providers` |
+| OAuth Providers | GET, POST, PUT, DELETE | `/api/v1/oauth-providers` |
 | Caddy Apply | POST | `/api/v1/caddy/apply` |
 
 All endpoints return JSON. Error responses use standard HTTP status codes (400, 401, 403, 404, 500) with a JSON body containing a `message` field.

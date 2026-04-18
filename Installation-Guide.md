@@ -163,9 +163,9 @@ Navigate to Settings to configure:
    - Primary domain for Caddy
    - ACME email for Let's Encrypt
 
-2. **Cloudflare (Optional)**
-   - API token for DNS-01 challenge
-   - See [[Cloudflare DNS Configuration]] for details
+2. **DNS Providers (Optional)**
+   - Configure DNS-01 challenge providers for wildcard certs
+   - See [[DNS Provider Configuration]] for details
 
 3. **Metrics (Optional)**
    - Enable Prometheus metrics
@@ -396,9 +396,10 @@ services:
 
 After installation:
 
-1. **Configure Cloudflare DNS (Optional)**
-   - See [[Cloudflare DNS Configuration]]
+1. **Configure a DNS Provider (Optional)**
+   - See [[DNS Provider Configuration]]
    - Required for wildcard certificates
+   - Supports Cloudflare, Route 53, DigitalOcean, Hetzner, and 8 more
 
 2. **Set up OAuth (Optional)**
    - See [[OAuth Authentication Setup]]

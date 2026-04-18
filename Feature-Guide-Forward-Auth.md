@@ -7,12 +7,13 @@ Protect proxy hosts with CPM's built-in identity provider — no external IdP re
 1. [Overview](#overview)
 2. [How It Works](#how-it-works)
 3. [Enable Forward Auth on a Proxy Host](#enable-forward-auth-on-a-proxy-host)
-4. [Groups](#groups)
-5. [Per-Host Access Control](#per-host-access-control)
-6. [Login Methods](#login-methods)
-7. [Session Management](#session-management)
-8. [Comparison with Authentik Integration](#comparison-with-authentik-integration)
-9. [Troubleshooting](#troubleshooting)
+4. [Excluded Paths](#excluded-paths)
+5. [Groups](#groups)
+6. [Per-Host Access Control](#per-host-access-control)
+7. [Login Methods](#login-methods)
+8. [Session Management](#session-management)
+9. [Comparison with Authentik Integration](#comparison-with-authentik-integration)
+10. [Troubleshooting](#troubleshooting)
 
 ---
 
@@ -43,9 +44,32 @@ The Forward Auth Portal turns CPM into an identity provider for your proxy hosts
 1. Open **Proxy Hosts** and create or edit a host.
 2. Scroll to the **Forward Auth** section and enable it.
 3. Choose which **users** and/or **groups** may access the host.
-4. Click **Save** / **Create**.
+4. Optionally configure **excluded paths** (see below).
+5. Click **Save** / **Create**.
 
 The host's Caddy config is regenerated with a `forward_auth` handler pointing to CPM's verify endpoint and a callback route for the login flow.
+
+---
+
+## Excluded Paths
+
+You can define paths that bypass forward auth while keeping the rest of the host protected.
+
+### How it works
+
+- **Protected Paths mode** (whitelist): only the listed paths require authentication.
+- **Excluded Paths mode** (blacklist): all paths require authentication except the listed ones.
+
+When **Excluded Paths** is set, **Protected Paths** is ignored.
+
+### Configuration
+
+1. Edit a proxy host with forward auth enabled.
+2. Expand the **Excluded Paths** section.
+3. Enter comma-separated path patterns, e.g. `/share/*, /rest/*, /public`.
+4. Save.
+
+Excluded-path routes are inserted before the catch-all auth route in the generated Caddy config so they are served without authentication.
 
 ---
 

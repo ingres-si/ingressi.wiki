@@ -272,16 +272,15 @@ See [[Environment Variables Reference]].
 
 Wildcard certificates **require DNS-01 challenge**:
 
-1. Configure Cloudflare API:
-   - See [[Cloudflare DNS Configuration]]
+1. Configure a DNS provider:
+   - See [[DNS Provider Configuration]]
 
 2. Verify configuration:
-   - Settings → Cloudflare → API Token set
+   - Settings → DNS Providers → provider configured and set as default
 
 3. Check logs:
    ```bash
    docker compose logs caddy | grep -i dns
-   docker compose logs caddy | grep -i cloudflare
    ```
 
 ---
@@ -302,9 +301,9 @@ Wildcard certificates **require DNS-01 challenge**:
 
 2. **Configure redirect URI in OAuth provider:**
    ```
-   {BASE_URL}/api/auth/callback/oauth2
+   {BASE_URL}/api/auth/oauth2/callback/{provider-id}
    ```
-   Example: `https://proxy.example.com/api/auth/callback/oauth2`
+   The exact callback URL is shown in **Settings → OAuth Providers**.
 
 3. **Restart after changes:**
    ```bash

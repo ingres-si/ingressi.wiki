@@ -1,0 +1,278 @@
+# DNS Provider Configuration
+
+Get wildcard certificates and validate domains without opening ports 80/443 using DNS-01 challenges.
+
+## Table of Contents
+
+1. [What DNS-01 Does](#what-dns-01-does)
+2. [Supported Providers](#supported-providers)
+3. [Configuration in Settings](#configuration-in-settings)
+4. [Provider Setup Guides](#provider-setup-guides)
+5. [Per-Certificate Provider Override](#per-certificate-provider-override)
+6. [Using Wildcard Certificates](#using-wildcard-certificates)
+7. [Migrating from Cloudflare-Only Settings](#migrating-from-cloudflare-only-settings)
+8. [Troubleshooting](#troubleshooting)
+
+---
+
+## What DNS-01 Does
+
+Proves you own a domain by creating DNS TXT records instead of serving files over HTTP. This means:
+- You get wildcard certificates (`*.example.com`)
+- Ports 80/443 don't need to be public
+- Works for internal services
+- No web server exposed during validation
+
+The flow:
+1. Caddy asks Let's Encrypt for a certificate
+2. Let's Encrypt gives a challenge token
+3. Caddy uses the configured DNS provider's API to create a TXT record
+4. Let's Encrypt checks the DNS record
+5. Certificate issued, DNS record cleaned up
+
+---
+
+## Supported Providers
+
+CPM supports 12 DNS providers via a pluggable registry. Credentials for password-type fields are encrypted at rest with AES-256-GCM.
+
+| Provider | Fields | Notes |
+|----------|--------|-------|
+| **Cloudflare** | `api_token` | Zone:DNS:Edit permission |
+| **Amazon Route 53** | `access_key_id`, `secret_access_key`, `region`, `hosted_zone_id` | Supports IAM roles (leave fields empty) |
+| **DigitalOcean** | `api_token` | |
+| **Duck DNS** | `api_token` | Dynamic DNS service |
+| **Hetzner** | `api_token` | |
+| **Vultr** | `api_token` | |
+| **Porkbun** | `api_key`, `api_secret_key` | |
+| **GoDaddy** | `api_token` | Format: `key:secret` |
+| **Namecheap** | `api_key`, `user` | |
+| **OVH** | `endpoint`, `application_key`, `application_secret`, `consumer_key` | |
+| **IONOS** | `auth_api_token` | Format: `prefix.secret` |
+| **Linode (Akamai)** | `api_token` | |
+
+The provider list is also available via `GET /api/v1/dns-providers`.
+
+---
+
+## Configuration in Settings
+
+### Step 1: Navigate to DNS Providers
+
+1. Log in to Caddy Proxy Manager
+2. Click **Settings** in the menu
+3. Select the **DNS Providers** tab
+
+### Step 2: Add a Provider
+
+1. Select a provider from the dropdown
+2. Fill in the required credential fields
+3. Click **Save**
+
+You can configure multiple providers simultaneously. One is set as the **default** and used for all new certificates unless overridden.
+
+### Step 3: Set a Default Provider
+
+If you have multiple providers configured, select which one should be the default for ACME DNS-01 challenges.
+
+---
+
+## Provider Setup Guides
+
+### Cloudflare
+
+1. Log in to [Cloudflare Dashboard](https://dash.cloudflare.com)
+2. Profile → API Tokens → Create Token
+3. Use the "Edit zone DNS" template or create a custom token with **Zone → DNS → Edit**
+4. Scope to your specific zone or "All zones"
+5. Copy the token and paste it into the **API Token** field in CPM
+
+**Optional:** Add your Zone ID (found on the domain Overview page) to reduce API calls.
+
+**Token format:**
+```
+your-cloudflare-api-token
+```
+
+### Amazon Route 53
+
+1. Create an IAM user or role with `route53:ChangeResourceRecordSets` and `route53:ListHostedZonesByName`
+2. Generate access keys
+3. Fill in Access Key ID, Secret Access Key, and Region
+4. Optionally provide a Hosted Zone ID if you have multiple zones for the same domain
+
+**IAM role support:** Leave all fields empty and use EC2 instance roles or environment-based credentials.
+
+### DigitalOcean
+
+1. Go to API → Tokens → Generate New Token
+2. Grant read and write permissions
+3. Copy the token into CPM
+
+### Duck DNS
+
+1. Log in to [Duck DNS](https://www.duckdns.org/)
+2. Copy your token from the homepage
+3. Paste into CPM
+
+### Hetzner
+
+1. Go to [Hetzner DNS Console](https://dns.hetzner.com/) → API Tokens
+2. Create a token
+3. Paste into CPM
+
+### Vultr
+
+1. Go to [Vultr Account → API](https://my.vultr.com/settings/#settingsapi)
+2. Copy your API Key
+3. Paste into CPM
+
+### Porkbun
+
+1. Go to [Porkbun Account → API Access](https://porkbun.com/account/api)
+2. Create API Key and Secret Key
+3. Enter both in CPM
+
+### GoDaddy
+
+1. Go to [GoDaddy Developer Portal](https://developer.godaddy.com/keys)
+2. Create a production API key
+3. Enter as `key:secret` in the API Key:Secret field
+
+### Namecheap
+
+1. Go to [Namecheap API Access](https://ap.www.namecheap.com/settings/tools/apiaccess/)
+2. Enable API access and whitelist your server IP
+3. Enter your API Key and Username in CPM
+
+### OVH
+
+1. Create API credentials at [OVH API](https://api.ovh.com/createToken/)
+2. Grant `GET/PUT/POST/DELETE /domain/zone/*` permissions
+3. Enter Endpoint (e.g. `ovh-eu`), Application Key, Application Secret, and Consumer Key
+
+### IONOS
+
+1. Go to [IONOS Developer Portal](https://developer.hosting.ionos.com/)
+2. Create an API token
+3. Enter the token in `prefix.secret` format
+
+### Linode (Akamai)
+
+1. Go to [Linode Cloud Manager → API Tokens](https://cloud.linode.com/profile/tokens)
+2. Create a Personal Access Token with Domains read/write
+3. Paste into CPM
+
+---
+
+## Per-Certificate Provider Override
+
+By default, all certificates use the default DNS provider configured in Settings. You can override this per proxy host:
+
+1. Edit or create a proxy host
+2. In the certificate settings, select a different DNS provider from the dropdown
+3. Save
+
+This is useful when different domains are managed by different DNS providers.
+
+---
+
+## Using Wildcard Certificates
+
+### Creating Wildcard Proxy Host
+
+1. Click **Proxy Hosts** → **Add Proxy Host**
+2. Set domain to `*.example.com` (note the asterisk)
+3. Set your upstream
+4. Save
+
+Caddy will automatically request the wildcard certificate via DNS-01 using your configured provider.
+
+### What Wildcard Covers
+
+**`*.example.com` covers:**
+- `app.example.com` ✓
+- `api.example.com` ✓
+- `anything.example.com` ✓
+
+**Does NOT cover:**
+- `example.com` (root domain — create a separate proxy host)
+- `sub.app.example.com` (nested subdomains)
+
+---
+
+## Migrating from Cloudflare-Only Settings
+
+If you previously used the legacy Cloudflare-only settings (Settings → Cloudflare tab), your configuration is automatically migrated to the new multi-provider format. No manual action is required. The Cloudflare credentials appear as a provider entry in **Settings → DNS Providers**.
+
+---
+
+## Troubleshooting
+
+### DNS Challenge Failed
+
+**Error:** `DNS challenge failed` or `TXT record not found`
+
+**Solutions:**
+
+1. Verify your credentials are correct for the selected provider
+2. Check DNS propagation: `dig _acme-challenge.example.com TXT`
+3. Check Caddy logs:
+   ```bash
+   docker compose logs caddy | grep -i dns
+   ```
+4. Wait 1-5 minutes for DNS propagation (varies by provider)
+
+---
+
+### Permission Denied
+
+**Error:** `Permission denied` or `Insufficient permissions`
+
+**Solutions:**
+
+1. Verify the API token has write permissions for DNS records
+2. Check that the token is scoped to the correct zone/domain
+3. Recreate the token with the correct permissions
+
+---
+
+### Wildcard Certificate Not Working
+
+**Symptom:** Individual certs work, wildcard doesn't
+
+**Solutions:**
+
+1. Confirm a DNS provider is configured in Settings → DNS Providers
+2. Check domain format: use `*.example.com` not `example.com/*`
+3. DNS-01 is required for wildcards — HTTP-01 cannot obtain wildcard certs
+4. Check logs:
+   ```bash
+   docker compose logs caddy | grep -i wildcard
+   ```
+
+---
+
+### Rate Limit Exceeded
+
+**Error:** Provider API rate limit exceeded
+
+**Solutions:**
+
+1. Wait for the rate limit window to expire (varies by provider)
+2. Use wildcard certs instead of individual certs to reduce API calls
+3. For Cloudflare: add Zone ID to reduce lookups
+
+---
+
+## Related Documentation
+
+- [[Certificate Management]] - General certificate guide
+- [[Environment Variables Reference]] - Configuration variables
+- [[Security Configuration]] - Token security
+- [[Feature Guide REST API]] - DNS providers API endpoint
+- [[Troubleshooting]] - Common issues
+
+---
+
+**Need help?** [Open an issue](https://github.com/fuomag9/caddy-proxy-manager/issues) with error details (never share API tokens!).

@@ -1409,13 +1409,14 @@ Configured via: Settings → General
 - **primaryDomain**: Default domain for Caddy (string)
 - **acmeEmail**: Email for Let's Encrypt ACME registration (string)
 
-### Cloudflare Settings
+### DNS Provider Settings
 
-Configured via: Settings → Cloudflare
+Configured via: Settings → DNS Providers
 
-- **apiToken**: Cloudflare API token with Zone.DNS:Edit permissions (string, secret)
-- **zoneId**: (Optional) Cloudflare zone ID (string)
-- **accountId**: (Optional) Cloudflare account ID (string)
+- **defaultProvider**: The DNS provider used for ACME DNS-01 challenges by default (string)
+- **providers**: Array of configured DNS providers, each with encrypted credentials
+
+Supported providers: Cloudflare, Route 53, DigitalOcean, Duck DNS, Hetzner, Vultr, Porkbun, GoDaddy, Namecheap, OVH, IONOS, and Linode. See [[DNS Provider Configuration]] for setup guides.
 
 ### Authentik Settings
 
@@ -1639,5 +1640,6 @@ docker compose up --build -d
 - [[Installation Guide]] - Complete setup instructions
 - [[Security Configuration]] - Production security best practices
 - [[OAuth Authentication Setup]] - Provider-specific OAuth guides
+- [[DNS Provider Configuration]] - DNS-01 challenge provider setup
 - [[Rootless Docker Operation]] - Detailed PUID/PGID guide
 - [[Troubleshooting]] - Common issues and solutions

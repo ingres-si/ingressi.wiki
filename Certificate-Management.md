@@ -186,7 +186,7 @@ Recommendations:
 Checks:
 1. Domain resolves to your public IP
 2. Ports `80`/`443` reachable (for HTTP-01/TLS-ALPN-01)
-3. DNS provider challenge configured for wildcard use
+3. DNS provider configured in **Settings → DNS Providers** for wildcard or internal-only domains (see [[DNS Provider Configuration]])
 4. ACME email configured in Settings
 
 ### Imported cert rejected or unusable
@@ -203,7 +203,7 @@ Hashes must match.
 
 ## Related Documentation
 
-- [[Cloudflare DNS Configuration]]
+- [[DNS Provider Configuration]]
 - [[Feature Guide Proxy Hosts]]
 - [[Environment Variables Reference]]
 - [[Security Configuration]]
