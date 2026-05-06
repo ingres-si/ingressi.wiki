@@ -86,6 +86,16 @@ In the Caddy Proxy Manager web UI, the geo blocking section of each proxy host w
 
 Changes take effect immediately — Caddy configuration is updated in real time.
 
+### LAN Only (RFC1918) preset
+
+The rule builder includes a **LAN Only (RFC1918)** preset button. Clicking it automatically populates the rules with allow entries for all private address ranges:
+
+- `10.0.0.0/8`
+- `172.16.0.0/12`
+- `192.168.0.0/16`
+
+This is useful when you want to restrict access to internal services to LAN clients only. Combined with appropriate block rules for public ranges, it provides a quick way to lock down an internal-only service.
+
 ---
 
 ## Rule Types

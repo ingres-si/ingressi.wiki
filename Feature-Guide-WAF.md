@@ -58,6 +58,22 @@ To configure:
 
 The **Events** tab shows a searchable, paginated log of all WAF activity.
 
+### Period filters
+
+Time range filters above the table let you scope which events are shown:
+
+| Filter | Window |
+|--------|--------|
+| All | All stored events (default) |
+| 24h | Last 24 hours |
+| 7d | Last 7 days |
+| 30d | Last 30 days |
+| Custom | Date/time pickers for start and end |
+
+### Stats bar
+
+Above the table, a stats bar shows totals for the selected period — total events, blocked count, detected count, and unique client IPs.
+
 ### Columns
 
 | Column | Description |
@@ -74,11 +90,16 @@ The **Events** tab shows a searchable, paginated log of all WAF activity.
 
 ### Event Detail
 
-Click any row to open a detail drawer showing:
-- Full request info (method, URI, headers)
-- Rule ID and message
-- Raw audit JSON
-- Quick-suppress buttons (globally or per host)
+Click any row to open an **inline detail panel** below the table (not a modal or drawer). The panel stays visible while you browse the table, and scrolls into view automatically when a row is clicked.
+
+The panel has four tabs:
+
+| Tab | Contents |
+|-----|----------|
+| **Summary** | Rule ID, severity, action, host, client IP, method, URI. Quick-suppress buttons (globally or per host) are here. |
+| **Request** | Full HTTP request details — method, protocol, URI, headers, and body if present |
+| **Response** | Response status, protocol, and headers |
+| **Raw Audit** | Raw Coraza audit JSON, pretty-printed and scrollable |
 
 ### Search
 

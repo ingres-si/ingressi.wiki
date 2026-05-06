@@ -8,10 +8,11 @@ Control which client certificates can access which paths on mTLS-protected proxy
 2. [Concepts](#concepts)
 3. [Setup Walkthrough](#setup-walkthrough)
 4. [Path-Based Access Rules](#path-based-access-rules)
-5. [Trust Models](#trust-models)
-6. [Revocation Behaviour](#revocation-behaviour)
-7. [REST API](#rest-api)
-8. [Troubleshooting](#troubleshooting)
+5. [Scoped mTLS Paths](#scoped-mtls-paths)
+6. [Trust Models](#trust-models)
+7. [Revocation Behaviour](#revocation-behaviour)
+8. [REST API](#rest-api)
+9. [Troubleshooting](#troubleshooting)
 
 ---
 
@@ -100,6 +101,30 @@ A deny-all rule blocks every client certificate for the matched path, regardless
 | 90 | `/api/*` | Role: ops, Role: developers | Both roles reach API |
 | 80 | `/internal/*` | Deny all | No cert can access /internal |
 | — | `/*` | (default) | Any valid cert passes |
+
+---
+
+## Scoped mTLS Paths
+
+mTLS enforcement can be scoped to specific paths using **protected paths** or **excluded paths**. This is configured in the proxy host editor, in the mTLS section.
+
+### Protected paths
+
+mTLS is required only on the listed path prefixes. All other paths are accessible without a client certificate. Use this when you want to restrict only certain parts of a site (e.g. an admin area) to cert holders while leaving the rest public.
+
+### Excluded paths
+
+mTLS is required everywhere **except** the listed path prefixes. The excluded paths are accessible without a client certificate. Use this when most of the site should be protected but specific paths (health checks, webhooks, public APIs) must remain open.
+
+### Summary
+
+| Mode | Use case |
+|------|----------|
+| Protected paths | Restrict certain admin paths to cert holders while keeping the rest public |
+| Excluded paths | Protect most of the site but expose specific public paths (health checks, webhooks) |
+| No scoping (default) | All paths require a valid client certificate |
+
+Scoped paths are evaluated at the Caddy routing layer, before RBAC rules. A request to an unscoped path bypasses mTLS entirely.
 
 ---
 

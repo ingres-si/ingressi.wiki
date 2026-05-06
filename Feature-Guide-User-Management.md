@@ -54,6 +54,16 @@ Features:
 
 ## Managing Users
 
+### Create a user
+
+Admins can create new users directly from the Users page:
+
+1. Click **Create User** (top right of the Users page).
+2. Fill in the form: display name, email, username, password, and role.
+3. Click **Create**.
+
+The new user can immediately log in with the provided credentials.
+
 ### Edit a user
 
 1. Click the **edit** icon on a user row.
@@ -128,6 +138,7 @@ User management is available via the REST API (admin only):
 
 - `GET /api/v1/users` — List all users
 - `GET /api/v1/users/:id` — Get a specific user
+- `POST /api/v1/users` — Create a new user
 - `PUT /api/v1/users/:id` — Update role, status, name, email
 - `DELETE /api/v1/users/:id` — Delete a user
 

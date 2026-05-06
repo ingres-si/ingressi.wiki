@@ -110,6 +110,44 @@ Analytics uses a dedicated ClickHouse container for storage. The log parser read
 
 ---
 
+## Enabling and Disabling ClickHouse
+
+ClickHouse is **optional** and controlled via the `clickhouse` Docker Compose profile. It is **enabled by default** in `.env.example`.
+
+### To enable analytics
+
+Add to your `.env`:
+
+```env
+COMPOSE_PROFILES=clickhouse
+CLICKHOUSE_PASSWORD=your-clickhouse-password   # openssl rand -base64 32
+```
+
+Then start (or restart) the stack:
+
+```bash
+docker compose up -d
+```
+
+### To disable analytics
+
+Remove `clickhouse` from `COMPOSE_PROFILES` (or leave the variable unset). The web container starts normally without ClickHouse. The Analytics page will show a banner explaining that ClickHouse is not enabled and how to enable it.
+
+When analytics is disabled, the logging-disabled banner on the Proxy Hosts page is also suppressed — there is no point warning about logging if there is nowhere to store the data.
+
+### Combining profiles
+
+To enable both analytics and automatic GeoIP updates:
+
+```env
+COMPOSE_PROFILES=clickhouse,geoipupdate
+CLICKHOUSE_PASSWORD=your-clickhouse-password
+GEOIPUPDATE_ACCOUNT_ID=your-account-id
+GEOIPUPDATE_LICENSE_KEY=your-license-key
+```
+
+---
+
 ## Related Documentation
 
 - [[Feature Guide WAF]]

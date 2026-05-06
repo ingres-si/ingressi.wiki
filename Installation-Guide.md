@@ -55,7 +55,6 @@ Edit `.env` with secure credentials:
 ```bash
 # Generate secure secrets
 export SESSION_SECRET=$(openssl rand -base64 32)
-export CLICKHOUSE_PASSWORD=$(openssl rand -base64 32)
 
 # Set admin credentials
 export ADMIN_USERNAME="admin"
@@ -77,7 +76,21 @@ vi .env
 - `SESSION_SECRET` - 32+ characters, generated with `openssl rand -base64 32`
 - `ADMIN_USERNAME` - Admin login username
 - `ADMIN_PASSWORD` - 12+ chars with uppercase, lowercase, numbers, and special characters
-- `CLICKHOUSE_PASSWORD` - ClickHouse analytics database password, generated with `openssl rand -base64 32`
+
+**Analytics (enabled by default):**
+
+```bash
+# Analytics (enabled by default)
+COMPOSE_PROFILES=clickhouse
+CLICKHOUSE_PASSWORD=$(openssl rand -base64 32)
+
+# GeoIP updates (optional, for geo blocking — add alongside clickhouse)
+# COMPOSE_PROFILES=clickhouse,geoipupdate
+# GEOIPUPDATE_ACCOUNT_ID=your-account-id
+# GEOIPUPDATE_LICENSE_KEY=your-license-key
+```
+
+ClickHouse is enabled via the `clickhouse` Docker Compose profile. Removing it from `COMPOSE_PROFILES` disables analytics. The web container starts normally either way — the Analytics page will show a banner when ClickHouse is not running.
 
 See [[Environment Variables Reference]] for complete variable documentation.
 
@@ -293,6 +306,25 @@ rm -rf caddy-proxy-manager
 ---
 
 ## Docker Compose Customization
+
+### Docker Compose Profiles
+
+Optional components are controlled via Docker Compose profiles set in the `COMPOSE_PROFILES` environment variable:
+
+| Profile | What it starts | Notes |
+|---------|---------------|-------|
+| `clickhouse` | ClickHouse analytics database | Enabled by default in `.env.example` |
+| `geoipupdate` | GeoIP database updater | Required for geo blocking by country/ASN |
+
+To enable multiple profiles, separate them with a comma:
+
+```env
+COMPOSE_PROFILES=clickhouse,geoipupdate
+```
+
+To disable a profile, remove it from `COMPOSE_PROFILES`. The rest of the stack (web and Caddy containers) starts normally regardless of which profiles are active.
+
+---
 
 ### Custom Ports
 
