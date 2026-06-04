@@ -34,7 +34,7 @@ The flow:
 
 ## Supported Providers
 
-CPM supports 12 DNS providers via a pluggable registry. Credentials for password-type fields are encrypted at rest with AES-256-GCM.
+CPM supports 14 DNS providers via a pluggable registry. Credentials for password-type fields are encrypted at rest with AES-256-GCM.
 
 | Provider | Fields | Notes |
 |----------|--------|-------|
@@ -50,6 +50,8 @@ CPM supports 12 DNS providers via a pluggable registry. Credentials for password
 | **OVH** | `endpoint`, `application_key`, `application_secret`, `consumer_key` | |
 | **IONOS** | `auth_api_token` | Format: `prefix.secret` |
 | **Linode (Akamai)** | `api_token` | |
+| **Njalla** | `api_token` | |
+| **Spaceship** | `api_key`, `api_secret` | |
 
 The provider list is also available via `GET /api/v1/dns-providers`.
 
@@ -162,6 +164,12 @@ your-cloudflare-api-token
 1. Go to [Linode Cloud Manager → API Tokens](https://cloud.linode.com/profile/tokens)
 2. Create a Personal Access Token with Domains read/write
 3. Paste into CPM
+
+### Spaceship
+
+1. Log in to [Spaceship](https://www.spaceship.com) and open **Launchpad → API Manager**
+2. Generate an API key/secret pair
+3. Enter the **API Key** and **API Secret** in CPM
 
 ---
 
