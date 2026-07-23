@@ -8,12 +8,13 @@ Configuration variables for Caddy Proxy Manager, including the ones you actually
 2. [Application Configuration](#application-configuration)
 3. [OAuth2/OIDC Authentication](#oauth2oidc-authentication)
 4. [Rate Limiting](#rate-limiting)
-5. [ClickHouse Analytics](#clickhouse-analytics)
-6. [Rootless Docker Operation](#rootless-docker-operation)
-7. [Internal/Build Variables](#internalbuild-variables)
-8. [Database-Persisted Settings](#database-persisted-settings)
-9. [Environment Variable Checklist](#environment-variable-checklist)
-10. [Troubleshooting](#troubleshooting-1)
+5. [Instance Sync](#instance-sync)
+6. [ClickHouse Analytics](#clickhouse-analytics)
+7. [Rootless Docker Operation](#rootless-docker-operation)
+8. [Internal/Build Variables](#internalbuild-variables)
+9. [Database-Persisted Settings](#database-persisted-settings)
+10. [Environment Variable Checklist](#environment-variable-checklist)
+11. [Troubleshooting](#troubleshooting)
 
 ---
 

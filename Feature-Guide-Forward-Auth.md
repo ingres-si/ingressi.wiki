@@ -53,23 +53,27 @@ The host's Caddy config is regenerated with a `forward_auth` handler pointing to
 
 ## Excluded Paths
 
-You can define paths that bypass forward auth while keeping the rest of the host protected.
+Both CPM's built-in forward auth and Authentik forward auth let you define paths that bypass authentication while the rest of the host stays protected.
 
 ### How it works
 
 - **Protected Paths mode** (whitelist): only the listed paths require authentication.
 - **Excluded Paths mode** (blacklist): all paths require authentication except the listed ones.
 
-When **Excluded Paths** is set, **Protected Paths** is ignored.
+If **Protected Paths** is set, it takes precedence and **Excluded Paths** is ignored.
 
 ### Configuration
 
 1. Edit a proxy host with forward auth enabled.
-2. Expand the **Excluded Paths** section.
-3. Enter comma-separated path patterns, e.g. `/share/*, /rest/*, /public`.
+2. Expand the **Protected Paths** or **Excluded Paths** field, whichever mode you want.
+3. Enter comma-separated path patterns using Caddy's glob syntax, e.g. `/share/*, /rest/*, /public/*`.
 4. Save.
 
+Patterns are matched literally — a trailing `*` is required to match everything beneath a prefix. `/rest/` alone matches only that exact path, not `/rest/anything`.
+
 Excluded-path routes are inserted before the catch-all auth route in the generated Caddy config so they are served without authentication.
+
+**Example for Navidrome (music server):** set Excluded Paths to `/share/*, /rest/*` so Navidrome's sharing links and REST API (used by mobile clients) work without authentication, while the main web UI stays protected.
 
 ---
 
@@ -104,33 +108,6 @@ Key points:
 - Access is **separate from the user's role** — even admins must be explicitly added.
 - A user gains access if they are listed directly **or** belong to an allowed group.
 - Removing a user from all allowed groups and the direct list revokes access immediately.
-
----
-
-## Excluded Paths
-
-Both CPM forward auth and Authentik forward auth support **excluded paths** — paths that bypass authentication and are always accessible without a session.
-
-### How it works
-
-When excluded paths are configured, ALL paths require authentication EXCEPT the listed paths. The excluded paths are served directly to the upstream without the forward auth check.
-
-### Configuration
-
-In the proxy host editor, under the **Forward Auth** section, there is an **Excluded Paths** field (one path prefix per line).
-
-**Example for Navidrome (music server):**
-```
-/share/
-/rest/
-```
-
-This allows Navidrome's sharing links and REST API (used by mobile clients) to work without authentication, while protecting the main web UI.
-
-### Notes
-
-- Excluded path matching is prefix-based — a rule of `/rest/` matches `/rest/` and anything beneath it.
-- Both CPM forward auth and Authentik forward auth support this field.
 
 ---
 

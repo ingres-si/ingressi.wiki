@@ -10,9 +10,10 @@ Run Caddy Proxy Manager containers as non-root users.
 4. [Default Configuration](#default-configuration)
 5. [Custom UID/GID Setup](#custom-uidgid-setup)
 6. [File Ownership and Permissions](#file-ownership-and-permissions)
-7. [Docker Volumes vs Bind Mounts](#docker-volumes-vs-bind-mounts)
-8. [Development vs Production](#development-vs-production)
-9. [Troubleshooting](#troubleshooting)
+7. [XDG Directories (Caddy Service)](#xdg-directories-caddy-service)
+8. [Docker Volumes vs Bind Mounts](#docker-volumes-vs-bind-mounts)
+9. [Development vs Production](#development-vs-production)
+10. [Troubleshooting](#troubleshooting)
 
 ---
 

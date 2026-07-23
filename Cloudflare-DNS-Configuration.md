@@ -11,7 +11,10 @@
 3. [Creating API Token](#creating-api-token)
 4. [Configuration in Settings](#configuration-in-settings)
 5. [Using Wildcard Certificates](#using-wildcard-certificates)
-6. [Troubleshooting](#troubleshooting)
+6. [Zone ID and Account ID](#zone-id-and-account-id)
+7. [API Token vs Global API Key](#api-token-vs-global-api-key)
+8. [Rate Limits and Best Practices](#rate-limits-and-best-practices)
+9. [Troubleshooting](#troubleshooting)
 
 ---
 

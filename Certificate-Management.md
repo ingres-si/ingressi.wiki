@@ -8,7 +8,7 @@ Manage automatic ACME certificates and imported custom certificates in Caddy Pro
 2. [Certificates Page Overview](#certificates-page-overview)
 3. [ACME Certificates](#acme-certificates)
 4. [Import Custom Certificates](#import-custom-certificates)
-5. [Legacy Managed Certificates](#legacy-managed-certificates)
+5. [CA Certificates](#ca-certificates)
 6. [Renewal and Monitoring](#renewal-and-monitoring)
 7. [Security Considerations](#security-considerations)
 8. [Troubleshooting](#troubleshooting)

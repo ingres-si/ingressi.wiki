@@ -11,7 +11,7 @@ How to secure your Caddy Proxy Manager deployment in production.
 5. [Container Security](#container-security)
 6. [Network Security](#network-security)
 7. [Certificate Security](#certificate-security)
-8. [Multi-Instance Limitations](#multi-instance-limitations)
+8. [Multi-Instance Deployments](#multi-instance-deployments)
 9. [Production Deployment Checklist](#production-deployment-checklist)
 
 ---
