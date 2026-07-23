@@ -7,10 +7,11 @@ How to install and set up Caddy Proxy Manager.
 1. [Prerequisites](#prerequisites)
 2. [Installation](#installation)
 3. [Initial Configuration](#initial-configuration)
-4. [First Login](#first-login)
-5. [Updating](#updating)
-6. [Uninstallation](#uninstallation)
-7. [Docker Compose Customization](#docker-compose-customization)
+4. [Updating](#updating)
+5. [Uninstallation](#uninstallation)
+6. [Docker Compose Customization](#docker-compose-customization)
+7. [Next Steps](#next-steps)
+8. [Troubleshooting](#troubleshooting)
 
 ---
 
@@ -151,12 +152,18 @@ If you set a custom `BASE_URL`, use that instead.
 
 ### First Login
 
-1. Enter your admin credentials:
-   - Username: Value from `ADMIN_USERNAME`
-   - Password: Value from `ADMIN_PASSWORD`
+**Development mode** (`NODE_ENV=development`) uses default credentials:
+- Username: `admin`
+- Password: `admin`
 
+**Note:** These defaults are **blocked in production** for security. In production, use the credentials from your `.env` file:
+- Username: Value of `ADMIN_USERNAME`
+- Password: Value of `ADMIN_PASSWORD`
+
+To log in:
+
+1. Enter your credentials
 2. Click "Sign in"
-
 3. You should be redirected to the dashboard
 
 ### Change Password (Recommended)
@@ -187,40 +194,6 @@ Navigate to Settings to configure:
 4. **Logging (Optional)**
    - Enable access logging
    - Choose log format (json/console)
-
----
-
-## First Login
-
-### Default Credentials (Development Only)
-
-If you're running in development mode (`NODE_ENV=development`):
-- Username: `admin`
-- Password: `admin`
-
-**Note:** These defaults are **blocked in production** for security.
-
-### Production Login
-
-Use the credentials you set in the `.env` file:
-- Username: Value of `ADMIN_USERNAME`
-- Password: Value of `ADMIN_PASSWORD`
-
-### Troubleshooting Login Issues
-
-**Invalid credentials:**
-- Verify `.env` file has correct values
-- Check docker logs: `docker compose logs web`
-- Ensure containers restarted after changing `.env`
-
-**Rate limited:**
-- Wait 15 minutes (default block duration)
-- Or restart containers: `docker compose restart web`
-
-**Page won't load:**
-- Check containers are running: `docker ps`
-- Verify port 3000 is not in use: `lsof -i :3000`
-- Check firewall settings
 
 ---
 
@@ -465,6 +438,17 @@ docker compose logs caddy
 - Missing required environment variables
 - Port conflicts (80, 443, 3000 in use)
 - Permission denied (try rootless mode)
+
+### Login Issues
+
+**Invalid credentials:**
+- Verify `.env` file has correct values
+- Check docker logs: `docker compose logs web`
+- Ensure containers restarted after changing `.env`
+
+**Rate limited:**
+- Wait 15 minutes (default block duration)
+- Or restart containers: `docker compose restart web`
 
 ### Database Migration Errors
 
