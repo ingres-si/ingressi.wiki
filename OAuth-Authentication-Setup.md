@@ -84,8 +84,9 @@ OAUTH_AUTHORIZATION_URL="https://..."
 OAUTH_TOKEN_URL="https://..."
 OAUTH_USERINFO_URL="https://..."
 
-# Account linking
-OAUTH_ALLOW_AUTO_LINKING=false  # Auto-link without password accounts
+# Account creation and linking
+AUTH_ALLOW_OAUTH_REGISTRATION=false  # Allow first-time OAuth/OIDC users to create accounts
+OAUTH_ALLOW_AUTO_LINKING=false        # Auto-link identities to existing accounts
 ```
 
 ### Complete Example

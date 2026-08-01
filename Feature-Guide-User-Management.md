@@ -125,7 +125,8 @@ This account always has the **admin** role and cannot be downgraded.
 ## OAuth Users
 
 When OAuth is enabled:
-- New OAuth sign-ins create a user with the **user** role.
+- New OAuth identities create users only when `AUTH_ALLOW_OAUTH_REGISTRATION=true`; it is disabled by default.
+- OAuth-created users receive the **user** role by default.
 - Admins can promote OAuth users to any role from the Users page.
 - OAuth users can also set a password from their Profile page for credential-based login.
 - Disabling an OAuth user prevents both OAuth and credential login.

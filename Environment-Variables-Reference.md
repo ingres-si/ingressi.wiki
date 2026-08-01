@@ -573,7 +573,39 @@ OAUTH_ALLOW_AUTO_LINKING=false
 - Only links accounts without existing passwords
 - Set to `false` for more secure manual linking
 
-**Source:** `src/lib/config.ts:170`, `docker-compose.yml:54`
+**Source:** `src/lib/config.ts`, `docker-compose.yml`
+
+---
+
+### AUTH_ALLOW_OAUTH_REGISTRATION
+
+**Description:** Allow a first-time OAuth/OIDC identity to create a new Caddy Proxy Manager user.
+
+| Property | Value |
+|----------|-------|
+| **Type** | Boolean |
+| **Required** | No |
+| **Default** | `false` |
+| **Environment** | All |
+
+**Example:**
+```bash
+# OIDC-only self-registration
+AUTH_ALLOW_SELF_REGISTRATION=false
+AUTH_ALLOW_OAUTH_REGISTRATION=true
+```
+
+**Validation:** Must be `"true"` or `"false"` (case-sensitive)
+
+**Related Variables:** `OAUTH_ENABLED`, `AUTH_ALLOW_SELF_REGISTRATION`, `OAUTH_ALLOW_AUTO_LINKING`
+
+**Notes:**
+- This flag is independent of email/password self-registration.
+- When `false`, existing users and configured account-linking flows still work, but unknown OAuth identities cannot be auto-provisioned.
+- Keep `AUTH_ALLOW_SELF_REGISTRATION=false` to permit onboarding only through OAuth/OIDC.
+- OAuth-created users receive the safe default `user` role unless trusted role claims are explicitly enabled separately.
+
+**Source:** `src/lib/config.ts`, `src/lib/auth-server.ts`, `docker-compose.yml`
 
 ---
 
