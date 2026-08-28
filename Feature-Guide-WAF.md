@@ -9,8 +9,9 @@ Web Application Firewall powered by [Coraza](https://coraza.io/) with optional [
 3. [Per-Host Configuration](#per-host-configuration)
 4. [WAF Events](#waf-events)
 5. [Rule Suppression](#rule-suppression)
-6. [Custom Directives](#custom-directives)
-7. [Troubleshooting](#troubleshooting)
+6. [Request Body Limits](#request-body-limits)
+7. [Custom Directives](#custom-directives)
+8. [Troubleshooting](#troubleshooting)
 
 ---
 
@@ -132,6 +133,43 @@ Open **WAF → Suppressed Rules** and click the delete icon next to the rule.
 
 ---
 
+## Request Body Limits
+
+Coraza buffers each request body so rules can inspect it, and rejects anything
+larger than its limit. With the OWASP CRS loaded that limit is **12.5 MiB** —
+which is why large uploads (Nextcloud chunks, Immich assets, object storage
+PUTs) start failing with `413` as soon as the WAF is enabled, while the same
+host works fine with it off.
+
+Three fields cover it, in **WAF → Settings** globally and in the WAF section of
+each proxy host:
+
+| Field | SecLang directive | Notes |
+| --- | --- | --- |
+| Max body size | `SecRequestBodyLimit` | Buffered per request. Coraza's hard maximum is **1024 MiB (1 GiB)** |
+| Buffered in memory | `SecRequestBodyInMemoryLimit` | Anything beyond this spills to disk. Must not exceed the max body size |
+| Over-limit action | `SecRequestBodyLimitAction` | `Reject` returns 413; `Process partial` inspects the buffered part and forwards the rest |
+
+Both sizes are entered in MiB. Leave a field blank to inherit — the global
+setting for a host, or Coraza's own default when nothing is set.
+
+**Sizing:** the limit applies to a single request body, not the whole upload.
+Clients that chunk their uploads (Nextcloud, Immich) only need a limit above
+one chunk. `Process partial` is the safer choice for hosts serving very large
+files: rules still see the leading bytes and nothing is dropped.
+
+> Values above 1 GiB are refused when you save. Coraza validates its limits
+> while Caddy loads the config, so an out-of-range value would make Caddy
+> reject the whole configuration and *every* host would stop picking up
+> changes — not just the one being edited.
+
+`SecRequestBodyNoFilesLimit` is accepted in custom directives for
+compatibility, but Coraza parses and ignores it
+([corazawaf/coraza#896](https://github.com/corazawaf/coraza/issues/896)) — it
+has no effect on uploads.
+
+---
+
 ## Custom Directives
 
 Advanced users can write raw ModSecurity SecLang directives in the **Custom SecLang Directives** field (WAF Settings tab, or per-host config).
@@ -165,6 +203,13 @@ Quick Templates are available in the UI (click **Quick Templates** in the Settin
 ---
 
 ## Troubleshooting
+
+### Large uploads fail with 413
+
+The WAF's request body limit is almost always the cause. Raise **Max body
+size** under **Request Body Limits** (globally, or on the affected host), or
+switch the over-limit action to **Process partial**. See
+[Request Body Limits](#request-body-limits).
 
 ### Requests blocked that shouldn't be
 
