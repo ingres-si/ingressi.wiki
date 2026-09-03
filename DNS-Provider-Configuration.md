@@ -34,7 +34,7 @@ The flow:
 
 ## Supported Providers
 
-CPM supports 14 DNS providers via a pluggable registry. Credentials for password-type fields are encrypted at rest with AES-256-GCM.
+CPM supports 20 DNS providers via a pluggable registry. Credentials for password-type fields are encrypted at rest with AES-256-GCM.
 
 | Provider | Fields | Notes |
 |----------|--------|-------|
@@ -51,7 +51,13 @@ CPM supports 14 DNS providers via a pluggable registry. Credentials for password
 | **IONOS** | `auth_api_token` | Format: `prefix.secret` |
 | **Linode (Akamai)** | `api_token` | |
 | **Njalla** | `api_token` | |
+| **netcup** | `customer_number`, `api_key`, `api_password` | CCP API (Webspace → API) |
 | **Spaceship** | `api_key`, `api_secret` | |
+| **deSEC** | `token` | |
+| **Dynu** | `api_token` | |
+| **acme-dns** | `username`, `password`, `subdomain`, `server_url` | Delegated DNS-01 validation only |
+| **Infomaniak** | `api_token` | |
+| **ClouDNS** | `auth_id` or `sub_auth_id`, `auth_password` | API user or sub-user (API & Resellers) |
 
 The provider list is also available via `GET /api/v1/dns-providers`.
 
@@ -170,6 +176,52 @@ your-cloudflare-api-token
 1. Log in to [Spaceship](https://www.spaceship.com) and open **Launchpad → API Manager**
 2. Generate an API key/secret pair
 3. Enter the **API Key** and **API Secret** in CPM
+
+### netcup
+
+1. Log in to the [netcup CCP](https://www.customercontrolpanel.de)
+2. Open **Webspace → API** (or **Starter → API** depending on product) and enable the Webspace API
+3. Note your **customer number**, and generate an **API key** and **API password**
+4. Enter all three in CPM
+
+> netcup's DNS propagation is slow. If certificates fail to validate, allow extra propagation time in the certificate's DNS challenge settings (e.g. `propagation_delay 600s`, `propagation_timeout 900s`).
+
+### deSEC
+
+1. Log in to [deSEC](https://desec.io/) and create an account
+2. Generate a token under **Token Management**
+3. Paste the token into CPM
+
+### Dynu
+
+1. Log in to [Dynu](https://www.dynu.com/) and open **Control Panel → API Credentials**
+2. Create an API token (OAuth2)
+3. Paste the token into CPM
+
+### acme-dns
+
+1. Register an account on your acme-dns instance, e.g. `curl -X POST https://auth.acme-dns.io/register`
+2. Note the returned `username`, `password`, `subdomain`, and `fulldomain`
+3. Create a CNAME record from `_acme-challenge.example.com` to the acme-dns `fulldomain`
+4. Enter the username, password, subdomain, and server URL in CPM
+
+> acme-dns only serves ACME challenge records. The CNAME delegation must exist for every domain validated through it.
+
+### Infomaniak
+
+1. Log in to [Infomaniak Manager](https://manager.infomaniak.com/)
+2. Go to the DNS zone → **API settings** and create an API token with domain management scope
+3. Paste the token into CPM
+
+### ClouDNS
+
+1. Log in to the [ClouDNS control panel](https://www.cloudns.net/)
+2. Open **API & Resellers** and create an **API user** (or an **API sub-user** for restricted access)
+3. Set the API password and note the **API user ID** (Auth ID) or **sub-user ID**
+4. If you restrict the API user by allowed IP addresses, whitelist the host Caddy runs on
+5. Enter either the Auth ID **or** the Sub-user ID, plus the API password, in CPM
+
+> Exactly one of Auth ID / Sub-user ID is required, together with the API password. Make sure the API user is allowed to manage the zones Caddy serves.
 
 ---
 
