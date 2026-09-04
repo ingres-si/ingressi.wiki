@@ -83,6 +83,31 @@ You can configure multiple providers simultaneously. One is set as the **default
 
 If you have multiple providers configured, select which one should be the default for ACME DNS-01 challenges.
 
+### Challenge Propagation Settings (optional)
+
+Every provider form also shows two optional tuning fields that control how long Caddy waits for the challenge TXT record to become visible before telling Let's Encrypt to verify it:
+
+| Field | Meaning | Caddy default |
+|-------|---------|---------------|
+| **Propagation Delay** | How long to wait *before* starting the propagation checks (e.g. `60s`, `5m`) | none |
+| **Propagation Timeout** | Maximum time to wait for the TXT record to propagate (e.g. `2m`, `15m`). Use `-1` to disable the propagation check entirely | `2m` |
+
+Accepts Caddy durations (`30s`, `10m`, `1h30m`, `2d`, ...). Use these when certificate issuance fails with `DNS challenge failed` / `TXT record not found` even though the provider credentials work — typical for DNS providers that replicate zones slowly.
+
+For example, to tune a slow provider, set **Propagation Delay** to `600s` and **Propagation Timeout** to `900s`. CPM generates:
+
+```json
+"challenges": {
+  "dns": {
+    "provider": { "name": "...", "...": "credentials" },
+    "propagation_delay": "600s",
+    "propagation_timeout": "900s"
+  }
+}
+```
+
+**netcup** ships with these values as defaults (`600s` delay, `900s` timeout) because of its [notoriously slow DNS propagation](https://github.com/caddy-dns/netcup#attention-slow-netcup-propagation-time); both can be overridden per provider. Custom resolvers for propagation checks can be configured under **Settings → DNS Resolvers**.
+
 ---
 
 ## Provider Setup Guides
@@ -184,7 +209,7 @@ your-cloudflare-api-token
 3. Note your **customer number**, and generate an **API key** and **API password**
 4. Enter all three in CPM
 
-> netcup's DNS propagation is slow. If certificates fail to validate, allow extra propagation time in the certificate's DNS challenge settings (e.g. `propagation_delay 600s`, `propagation_timeout 900s`).
+> netcup's DNS propagation is slow, so CPM defaults the DNS challenge to a `600s` propagation delay and a `900s` propagation timeout for netcup. You can override both in the provider's **Propagation Delay** / **Propagation Timeout** fields (see [Challenge Propagation Settings](#challenge-propagation-settings-optional)).
 
 ### deSEC
 
@@ -276,12 +301,13 @@ If you previously used the legacy Cloudflare-only settings (Settings → Cloudfl
 **Solutions:**
 
 1. Verify your credentials are correct for the selected provider
-2. Check DNS propagation: `dig _acme-challenge.example.com TXT`
-3. Check Caddy logs:
+2. Increase **Propagation Delay** / **Propagation Timeout** for the provider (see [Challenge Propagation Settings](#challenge-propagation-settings-optional)) — especially for netcup, ClouDNS, or other providers with slow zone replication
+3. Check DNS propagation: `dig _acme-challenge.example.com TXT`
+4. Check Caddy logs:
    ```bash
    docker compose logs caddy | grep -i dns
    ```
-4. Wait 1-5 minutes for DNS propagation (varies by provider)
+5. Wait 1-5 minutes for DNS propagation (varies by provider)
 
 ---
 
