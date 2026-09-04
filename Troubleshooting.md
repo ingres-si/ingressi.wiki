@@ -12,6 +12,7 @@ When things don't work.
 6. [Networking Issues](#networking-issues)
 7. [Database Issues](#database-issues)
 8. [Performance Issues](#performance-issues)
+9. [Secret Decryption Issues](#secret-decryption-issues)
 
 ---
 
@@ -658,6 +659,72 @@ docker compose up -d
    ```bash
    docker compose restart
    ```
+
+---
+
+## Secret Decryption Issues
+
+### HKDF Decryption Failed / Stored Token Can't Be Decrypted
+
+**Error:**
+
+```
+[secret] HKDF decryption failed and legacy key grace period has expired. Re-encrypt this secret with the current key. Set LEGACY_KEY_CUTOFF_DATE=never to temporarily restore legacy key support.
+```
+
+Newer versions include the affected component in the message, for example:
+
+```
+[secret] Failed to decrypt stored secret for DNS provider "cloudflare" credential "api_token": ...
+```
+
+**What's happening:**
+
+Sensitive values are stored in the database encrypted at rest (`enc:v1:` prefix) using AES-256-GCM with a key derived from `SESSION_SECRET`. If `SESSION_SECRET` changes — for example after your environment variables were reset, or you generated a new secret — previously stored values can no longer be decrypted.
+
+**Data stored encrypted with `SESSION_SECRET`:**
+
+- DNS provider credentials, e.g. the Cloudflare API token (**Settings → DNS Providers**) — used for DNS-01 challenges
+- OAuth provider client ID / secret (**Settings → OAuth Providers**)
+- Instance API tokens (**Instances**)
+- Instance sync master token (**Settings → Instance Sync**)
+- Imported certificate private keys (**Certificates**)
+
+**Solutions:**
+
+**Option 1: Re-enter the affected token/secret** (recommended)
+
+Open the relevant settings page, re-enter the token/password field, and save. The value is re-encrypted with the current key. For example, if the error mentions a DNS provider credential:
+
+1. Go to **Settings → DNS Providers**
+2. Edit the provider named in the error (e.g. `cloudflare`)
+3. Re-enter the API token (reset it with your DNS provider if needed)
+4. Save
+
+**Option 2: Restore the previous SESSION_SECRET**
+
+If you still have the old value (e.g. in a backup of your `.env` file or compose config), restoring it makes all stored values decryptable again. Re-enter secrets afterwards if you want to rotate to a new secret.
+
+**Option 3: `LEGACY_KEY_CUTOFF_DATE` (legacy-format secrets only)**
+
+Secrets stored by older versions used a legacy key derivation. They are supported only until a cutoff date (default `2026-06-01`). If your `SESSION_SECRET` is **unchanged** but you see the grace-period error above, you can temporarily extend or disable the cutoff:
+
+```bash
+# In .env — ISO 8601 date, or "never" to disable entirely
+LEGACY_KEY_CUTOFF_DATE=never
+```
+
+> **Note:** This does **not** help if `SESSION_SECRET` itself changed. The legacy key is also derived from `SESSION_SECRET`, so a changed secret breaks both keys. Use Option 1 or 2 instead.
+
+**Find which stored values are encrypted:**
+
+```bash
+sqlite3 data/caddy-proxy-manager.db "SELECT key FROM settings WHERE value LIKE 'enc:v1:%';"
+```
+
+DNS provider credentials, the instance sync master token, and other settings live in the `settings` table; instance API tokens are in the `instances` table (`apiToken` column) and certificate private keys in the `certificates` table (`privateKeyPem` column).
+
+See [[Environment Variables Reference]] for `SESSION_SECRET` and `LEGACY_KEY_CUTOFF_DATE` details.
 
 ---
 

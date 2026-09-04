@@ -40,7 +40,24 @@ SESSION_SECRET="your-session-secret-32-chars-min"
 
 **Important:** Changing this logs out all users immediately. Never commit it to version control.
 
+**Warning:** Values stored in the database (DNS provider tokens, OAuth client secrets, instance API tokens, the instance sync master token, certificate private keys) are encrypted with a key derived from this secret. **Changing `SESSION_SECRET` makes those stored values undecryptable** — you will need to re-enter them. See [[Troubleshooting#secret-decryption-issues]].
+
 Development mode uses a default value (which is obviously insecure).
+
+---
+
+### LEGACY_KEY_CUTOFF_DATE
+
+**Description:** Controls how long secrets encrypted with the legacy key derivation (plain SHA-256 of `SESSION_SECRET`, used before HKDF was introduced) can still be decrypted.
+
+- Default: `2026-06-01T00:00:00Z`
+- Accepts an ISO 8601 date, or `never` to disable the cutoff entirely (temporary measure only)
+
+After the cutoff, decryption falls back to the HKDF-derived key only; legacy-format secrets throw a "legacy key grace period has expired" error until they are re-entered and re-encrypted with the current key.
+
+> **Note:** This only affects secrets whose stored format is outdated. If `SESSION_SECRET` itself changed, both the current and legacy keys fail — re-enter the affected tokens instead. See [[Troubleshooting#secret-decryption-issues]].
+
+**Source:** `src/lib/secret.ts`
 
 ---
 
