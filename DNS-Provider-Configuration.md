@@ -34,7 +34,7 @@ The flow:
 
 ## Supported Providers
 
-CPM supports 20 DNS providers via a pluggable registry. Credentials for password-type fields are encrypted at rest with AES-256-GCM.
+CPM supports 21 DNS providers via a pluggable registry. Credentials for password-type fields are encrypted at rest with AES-256-GCM.
 
 | Provider | Fields | Notes |
 |----------|--------|-------|
@@ -58,6 +58,7 @@ CPM supports 20 DNS providers via a pluggable registry. Credentials for password
 | **acme-dns** | `username`, `password`, `subdomain`, `server_url` | Delegated DNS-01 validation only |
 | **Infomaniak** | `api_token` | |
 | **ClouDNS** | `auth_id` or `sub_auth_id`, `auth_password` | API user or sub-user (API & Resellers) |
+| **RFC2136 (BIND / TSIG)** | `key_name`, `key_alg`, `key`, `server` | RFC 2136 dynamic updates via a TSIG key |
 
 The provider list is also available via `GET /api/v1/dns-providers`.
 
@@ -247,6 +248,27 @@ your-cloudflare-api-token
 5. Enter either the Auth ID **or** the Sub-user ID, plus the API password, in CPM
 
 > Exactly one of Auth ID / Sub-user ID is required, together with the API password. Make sure the API user is allowed to manage the zones Caddy serves.
+
+### RFC2136 (BIND / TSIG)
+
+1. On your BIND9 (or compatible) DNS server, generate a TSIG key if you don't already have one, e.g. `tsig-keygen -a hmac-sha256 transfer-key`
+2. Add a `key` clause for the generated key and grant it `update` permission on the zone(s) in `named.conf`:
+   ```named
+   key "transfer-key" {
+     algorithm hmac-sha256;
+     secret "cWnu6Ju9zOki4f7Q+da2KKGo0KOXbCf6Pej6hW3geC4=";
+   };
+
+   zone "example.com" {
+     type master;
+     file "example.com.zone";
+     allow-update { key "transfer-key"; };
+   };
+   ```
+3. Reload/reconfigure BIND after editing `named.conf`
+4. Enter the TSIG key name, algorithm, the base64-encoded secret, and the authoritative DNS server address (host:port) in CPM
+
+> The DNS server must accept RFC 2136 dynamic updates (`allow-update`) for the zones Caddy manages. The `key_alg` must match the algorithm of the TSIG key exactly (e.g. `hmac-sha256`).
 
 ---
 
