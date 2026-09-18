@@ -118,6 +118,12 @@ See [[Feature Guide Forward Auth]] for full setup.
 
 Per-host Authentik forward-auth settings can be enabled for protected routes, including copied identity headers and trusted proxies.
 
+### Generic Forward Auth (Authelia etc.)
+
+Protect a host through any forward-auth server with an Authelia preset, including the split browser vs API pattern: browser requests are redirected to the auth portal, API clients and WebSocket handshakes can get a plain 401, and requests carrying a bypass header (e.g. `X-Api-Key`) skip forward auth so the upstream can enforce its own API keys.
+
+See [[Feature Guide Forward Auth]] for full setup.
+
 ### Location Rules
 
 Add path-based routing rules to send different URL paths to different upstreams. For example, `/api/*` to one backend and `/ws/*` to another. Each rule specifies a path prefix and one or more upstream targets.

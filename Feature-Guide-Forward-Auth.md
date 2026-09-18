@@ -146,6 +146,58 @@ Use the built-in portal for simple setups. Use Authentik when you need its advan
 
 ---
 
+## Generic Forward Auth (Authelia etc.)
+
+Besides the built-in portal and the Authentik integration, hosts can be protected by **any forward-auth server** — with first-class presets for Authelia. This also implements the **split browser vs API** pattern from issue #188 for mixed UI + API services (Klipper/Moonraker, Spoolman, ...).
+
+### Enabling generic forward auth
+
+1. Open **Proxy Hosts** and create or edit a host.
+2. Expand **Generic Forward Auth** and enable it.
+3. Pick a provider preset:
+   - **Authelia** — prefills the endpoint `/api/authz/forward-auth` and the `Remote-*` copy headers.
+   - **Custom** — any forward-auth server; you set the endpoint and copy headers yourself.
+4. Set the **Auth Server URL** (e.g. `http://authelia:9091`) and the **Auth Endpoint**.
+5. Save.
+
+Global defaults for these fields can be set under **Settings → Forward Auth Defaults** and are synced to slave instances.
+
+### Split browser vs API authentication
+
+Mixed services need different behavior for humans and machines:
+
+- **Browser requests** (an `Accept: text/html` header without `X-Requested-With`) go through the normal forward-auth flow: the auth server's redirect to its login portal passes through untouched.
+- **Everything else** — API clients and WebSocket handshakes — can get a **plain 401** instead of a login page. Enable **"Return 401 for non-browser clients"** and CPM generates two routes: the browser route keeps the redirect flow, while the API route converts any 3xx from the auth server into `401 Unauthorized`. This matters for clients that cannot follow a login redirect mid-handshake (slicers, WebSocket consumers, mobile apps).
+
+For Authelia's `/api/authz/forward-auth` endpoint the auth server performs this negotiation itself (302 for browsers, 401 for API clients) — the split still helps when the endpoint always redirects, and it guarantees WebSocket handshakes never receive an HTML login page.
+
+To point Authelia at the right portal for redirects, append the portal URL to the endpoint, e.g. `/api/authz/forward-auth?authelia_url=https://auth.example.com`.
+
+### Bypass headers (upstream-managed API keys)
+
+Some services authenticate machine clients themselves (e.g. Moonraker's `X-Api-Key`). Add such header names under **Bypass Headers** — requests carrying any of them skip forward auth entirely and go straight to the upstream, which enforces its own key check. This is the maintainable, UI-driven replacement for hand-writing `customPreHandlersJson` subroutes.
+
+Spoofing protection: every header CPM copies from the auth response (e.g. `Remote-User`) is automatically **stripped from incoming requests** on all of the host's routes, so a client cannot forge an identity to the upstream.
+
+### Protected / excluded paths
+
+Same semantics as the other forward-auth modes:
+
+- **Protected Paths** — only the listed paths require authentication.
+- **Excluded Paths** — all paths require authentication except the listed ones.
+
+### Comparison of the three forward-auth modes
+
+| | Forward Auth Portal (CPM) | Authentik Integration | Generic Forward Auth |
+|---|---|---|---|
+| Auth service | CPM itself | Authentik outpost | Authelia / any forward-auth server |
+| User directory | CPM users & groups | Authentik | Authelia (or the external IdP) |
+| Browser login | CPM portal | Authentik portal | Auth server's portal redirect |
+| API clients | 302 to portal | JSON 401 | 401 via split mode (or auth-server negotiation) |
+| Upstream-managed API keys | Excluded paths only | Excluded paths only | First-class **bypass headers** |
+
+---
+
 ## Troubleshooting
 
 ### Redirect loop after login
@@ -162,6 +214,17 @@ Use the built-in portal for simple setups. Use Authentik when you need its advan
 ### OAuth login not available on portal
 
 - Ensure `OAUTH_ENABLED=true` and OAuth credentials are configured in `.env`.
+
+### Generic forward auth returns 401 for browser users
+
+- Check that the browser actually sends `Accept: text/html` (normal navigation does).
+- A request with `X-Requested-With` set is treated as an API call — this is intentional.
+- If the API/WebSocket split is not needed, disable "Return 401 for non-browser clients" so one unified route serves everyone.
+
+### Generic forward auth redirects machine clients to the login portal
+
+- Enable "Return 401 for non-browser clients" (API split), or use an auth endpoint that negotiates browser vs API itself (Authelia's `/api/authz/forward-auth`).
+- For clients the upstream authenticates itself, add the header to **Bypass Headers** (e.g. `X-Api-Key`).
 
 ---
 
