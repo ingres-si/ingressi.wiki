@@ -22,6 +22,7 @@ Typical events:
 - Proxy host create/update/delete
 - Access list changes
 - Certificate changes
+- Instance sync key pins (since the release after v1.12.0): a slave's key pinned on first use, re-pinned after a rotation proof, pinned or reset by an admin, or removed when the instance is deleted or its base URL changes. Search for `instance_sync_key` to list them (see [[Feature Guide Instance Sync]])
 - Other administrative operations
 
 Use the audit log to answer: who changed what and when.
@@ -69,6 +70,8 @@ Checks:
 ### Unexpected user shown as `System`
 
 Some operations are intentionally system-generated and are not linked to a human user ID.
+
+Entries made by a user who has since been deleted are also shown as `System`. Since the release after v1.12.0, deleting a user keeps their audit entries but removes the link to the user, so a new account that later gets the same user ID is not credited with them. On the first start after upgrading, entries still linked to users that an older release deleted are cleared the same way, unless another account already has that ID (logged as `Cleared rows left by deleted user id(s) <ids>`).
 
 ---
 

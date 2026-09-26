@@ -35,21 +35,25 @@ Caddy Proxy Manager supports three certificate paths:
 
 ## Certificates Page Overview
 
-The Certificates page has three tabs:
+The Certificates page has four tabs:
 
-1. **ACME Certificates**
+1. **ACME**
 - Proxy hosts currently using automatic certificate management
 - Shows domains and host enabled/disabled status
 - Server-side paginated
 
-2. **Imported Certificates**
+2. **Imported**
 - Custom certificates stored in the application database
 - Shows issuer, expiry, covered domains, and which hosts use each cert
 
-3. **CA Certificates**
+3. **CA / mTLS**
 - Internal CA roots you have created
 - Issue and manage client certificates signed by each CA
 - Download CA cert, issue new client certs, view existing issued certs
+
+4. **Roles**
+- mTLS roles: named groups of issued client certificates
+- Used by path-based access rules on mTLS proxy hosts (see [[Feature Guide mTLS RBAC]])
 
 ---
 
@@ -107,23 +111,41 @@ The built-in CA lets you create internal certificate authorities and issue clien
 
 ### Create a CA
 
-1. Open **Certificates → CA Certificates**.
-2. Click **Create CA Certificate**.
-3. Provide a name and optional metadata (organization, country, etc.).
-4. Click **Create**.
+1. Open **Certificates → CA / mTLS**.
+2. Click **Add CA Certificate**.
+3. On the **Generate** tab, provide a name, a Common Name (CN) and a validity period.
+4. Click **Generate CA Certificate**.
+
+The **Import PEM** tab adds an existing CA certificate without a private key. CPM can then validate client certificates signed by that CA, but cannot issue new ones.
 
 The CA root certificate can be downloaded and installed in browsers or systems that need to trust certificates issued by this CA.
 
 ### Issue a Client Certificate
 
-1. Click the menu on a CA row and select **Issue Client Certificate**.
-2. Provide a name (used as the Common Name).
-3. Click **Issue**.
-4. Download the issued certificate and private key — they are not stored server-side after download.
+1. Open the menu on a CA row and select **Issue Client Cert**, or expand the row and click **Issue Cert**.
+2. Provide a **Common Name (CN)**, a **Validity** in days and an **Export Password**. **Compatibility mode** (on by default) uses 3DES for broader OS/browser import compatibility; turn it off for AES-256.
+3. Click **Issue Certificate**.
+4. Download the `.p12` bundle (client certificate, private key and CA chain). The client private key is not stored server-side.
+
+These options appear only for a CA with a stored private key. With [[Feature Guide Instance Sync]], issue client certificates on the master (see [CA private keys](#ca-private-keys)).
 
 ### Manage Issued Certificates
 
-Click **View Issued Certs** on a CA row to list all certificates issued by that CA, including expiry status.
+Expand a CA row to see its active client certificates, and click **Manage** to list all certificates issued by that CA, including expiry status, and to revoke them.
+
+### CA private keys
+
+*(since the release after v1.12.0)*
+
+CA private keys are encrypted at rest (AES-256-GCM, keyed from `SESSION_SECRET`), like imported certificate keys. Keys stored in plaintext by older releases are encrypted on the next start, which logs `Encrypted N legacy CA private key(s)`.
+
+With Instance Sync, CA private keys never leave the master: slaves receive the CA certificates without their private keys, and the first sync removes the copies that older versions stored on slaves. As a result:
+
+- Slaves keep validating client certificates, but cannot issue new ones.
+- A slave promoted to master cannot issue certificates from the existing CAs.
+- To keep the ability to issue, back up the master's database together with its `SESSION_SECRET`. Neither is usable without the other.
+
+If `SESSION_SECRET` changes without the old value in `SESSION_SECRET_PREVIOUS`, issuing fails with a clear error (see [Troubleshooting](#client-certificate-issuance-fails)). Client certificates already issued keep working, because validating them only needs the CA certificate.
 
 ### When to use the built-in CA
 
@@ -164,7 +186,9 @@ echo | openssl s_client -connect your-domain.com:443 2>/dev/null | openssl x509 
 
 ### Private key storage
 
-Imported private keys are stored in SQLite and are not encrypted at rest by default.
+Imported certificate private keys and CA private keys are stored in SQLite, encrypted at rest with AES-256-GCM, using a key derived from `SESSION_SECRET` (CA private keys since the release after v1.12.0). Anyone who has both the database and `SESSION_SECRET` can decrypt them.
+
+After rotating `SESSION_SECRET`, keep the old value in `SESSION_SECRET_PREVIOUS` at least until the next successful start, so the stored keys are re-encrypted with the new secret (see [[Security Configuration#secret-rotation]]).
 
 Recommendations:
 - Restrict data volume/file permissions
@@ -176,6 +200,7 @@ Recommendations:
 
 - ACME cert material lives in Caddy's data volume
 - Imported cert material lives in the app database
+- CA private keys live in the app database (with Instance Sync, only on the master; slaves hold the CA certificates only)
 
 ---
 
@@ -198,6 +223,11 @@ openssl rsa  -noout -modulus -in key.pem  | openssl md5
 ```
 
 Hashes must match.
+
+### Client certificate issuance fails
+
+- *"The CA private key cannot be decrypted with the current SESSION_SECRET. Restore the previous secret via SESSION_SECRET_PREVIOUS or create a new CA."* The CA key was encrypted under an earlier `SESSION_SECRET`. Set that value in `SESSION_SECRET_PREVIOUS` and recreate the web container (`docker compose up -d`), or create a new CA. Certificates already issued by the CA keep working. The web container logs `Failed to decrypt the private key of CA certificate <id>; SESSION_SECRET may have changed`.
+- **No Issue Client Cert option**: the CA has no stored private key. This is the case for CAs added through **Import PEM**, and for every CA on an Instance Sync slave. Issue client certificates on the master.
 
 ---
 

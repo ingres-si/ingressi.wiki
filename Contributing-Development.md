@@ -153,6 +153,8 @@ interface ProxyHost {
 const data: any = fetchData();
 ```
 
+**Compiler versions:** type checking uses TypeScript 7: `npm run typecheck` runs the `tsc` of the `@typescript/native` dev dependency (an alias of `typescript@7`). The `typescript` dev dependency itself is TypeScript 6 (`@typescript/typescript6`), because typescript-eslint, which `npm run lint` uses, only supports TypeScript below 6.1. Keep both when updating dependencies, and don't bump `typescript` to 7.
+
 ### Formatting
 
 **Use Prettier** (configured in `.prettierrc`):
@@ -304,6 +306,7 @@ sqlite3 data/caddy-proxy-manager.db
 
 - [ ] Code follows project style
 - [ ] TypeScript types are correct (no `any`)
+- [ ] Type check passes: `npm run typecheck`
 - [ ] Linting passes: `npm run lint`
 - [ ] Build succeeds: `npm run build`
 - [ ] Tested locally in development mode

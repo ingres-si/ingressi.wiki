@@ -23,8 +23,8 @@ Geo blocking is powered by the [caddy-blocker-plugin](https://github.com/fuomag9
 - Country (ISO 3166-1 alpha-2 code, e.g. `DE`, `US`, `FI`)
 - Continent (`AF`, `AN`, `AS`, `EU`, `NA`, `OC`, `SA`)
 - ASN — Autonomous System Number (e.g. `24940` for Hetzner)
-- CIDR range (e.g. `91.98.150.0/24`)
-- Exact IP address (e.g. `91.98.150.103`)
+- CIDR range (e.g. `203.0.113.0/24`)
+- Exact IP address (e.g. `203.0.113.10`)
 
 Geo blocking is configured **per proxy host**, so you can have different rules for different services.
 
@@ -166,11 +166,11 @@ Block or allow an IP range in CIDR notation. Does not require any GeoIP database
 **Format:** `x.x.x.x/prefix` for IPv4, `x:x::x/prefix` for IPv6
 
 **Examples:**
-- `91.98.150.0/24` — a /24 subnet (256 addresses)
+- `203.0.113.0/24` — a /24 subnet (256 addresses)
 - `10.0.0.0/8` — private network
 - `2001:db8::/32` — IPv6 range
 
-**Example:** Block a specific subnet → Rule: Block, CIDR, `91.98.150.0/24`
+**Example:** Block a specific subnet → Rule: Block, CIDR, `203.0.113.0/24`
 
 ---
 
@@ -180,7 +180,7 @@ Block or allow a single exact IP address. Does not require any GeoIP database.
 
 **Format:** `x.x.x.x` (IPv4) or full IPv6 address
 
-**Example:** Allow a specific server IP → Rule: Allow, IP, `91.98.150.103`
+**Example:** Allow a specific server IP → Rule: Allow, IP, `203.0.113.10`
 
 ---
 
@@ -284,7 +284,7 @@ Allow → IP → YOUR_HOME_IP
 
 **Rules:**
 ```
-Block → CIDR → 91.98.150.0/24
+Block → CIDR → 203.0.113.0/24
 ```
 
 ---

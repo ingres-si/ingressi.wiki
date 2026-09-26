@@ -51,21 +51,16 @@ cp .env.example .env
 
 ### Step 3: Configure Environment Variables
 
-Edit `.env` with secure credentials:
+`.env.example` leaves `SESSION_SECRET`, `ADMIN_PASSWORD` and `CLICKHOUSE_PASSWORD` empty, and `docker compose` refuses to start until you fill them in (since the release after v1.12.0; the example `SESSION_SECRET` and `ADMIN_PASSWORD` values older `.env.example` files shipped are now rejected).
+
+Generate the secrets:
 
 ```bash
-# Generate secure secrets
-export SESSION_SECRET=$(openssl rand -base64 32)
-
-# Set admin credentials
-export ADMIN_USERNAME="admin"
-export ADMIN_PASSWORD="your-strong-password"
-
-# Optional: Set custom base URL
-export BASE_URL="http://localhost:3000"
+openssl rand -base64 32   # for SESSION_SECRET
+openssl rand -base64 32   # for CLICKHOUSE_PASSWORD
 ```
 
-Alternatively, edit `.env` directly:
+Then edit `.env` directly:
 
 ```bash
 nano .env
@@ -73,17 +68,28 @@ nano .env
 vi .env
 ```
 
+```env
+SESSION_SECRET=<first generated value>
+ADMIN_USERNAME=admin
+ADMIN_PASSWORD=<choose-your-own: 12+ chars, upper, lower, digit, symbol>
+
+# Optional: Set custom base URL
+BASE_URL=http://localhost:3000
+```
+
 **Required variables:**
 - `SESSION_SECRET` - 32+ characters, generated with `openssl rand -base64 32`
-- `ADMIN_USERNAME` - Admin login username
+- `ADMIN_USERNAME` - Admin login username: 3–255 characters from `A-Z a-z 0-9 _ . @ -`
 - `ADMIN_PASSWORD` - 12+ chars with uppercase, lowercase, numbers, and special characters
+
+Don't copy a secret or password from the documentation: the web container refuses the known example values (placeholder `SESSION_SECRET`s and example admin passwords from earlier READMEs and `.env.example` files).
 
 **Analytics (enabled by default):**
 
 ```bash
 # Analytics (enabled by default)
 COMPOSE_PROFILES=clickhouse
-CLICKHOUSE_PASSWORD=$(openssl rand -base64 32)
+CLICKHOUSE_PASSWORD=<second generated value>
 
 # GeoIP updates (optional, for geo blocking — add alongside clickhouse)
 # COMPOSE_PROFILES=clickhouse,geoipupdate
@@ -91,7 +97,9 @@ CLICKHOUSE_PASSWORD=$(openssl rand -base64 32)
 # GEOIPUPDATE_LICENSE_KEY=your-license-key
 ```
 
-ClickHouse is enabled via the `clickhouse` Docker Compose profile. Removing it from `COMPOSE_PROFILES` disables analytics. The web container starts normally either way — the Analytics page will show a banner when ClickHouse is not running.
+ClickHouse is enabled via the `clickhouse` Docker Compose profile. Removing it from `COMPOSE_PROFILES` disables analytics. The web container starts normally either way — the Analytics page will show a banner when ClickHouse is not running. `CLICKHOUSE_PASSWORD` is only required while the `clickhouse` profile is active.
+
+**Also back up `SESSION_SECRET`** together with the database: it encrypts the secrets CPM stores (DNS provider credentials, OAuth client secrets, certificate and CA private keys, instance sync tokens), which cannot be decrypted without it.
 
 See [[Environment Variables Reference]] for complete variable documentation.
 
@@ -175,6 +183,10 @@ After first login, change your password from the profile page:
 3. Update your password
 4. Save changes
 
+The new password must meet the same policy (12+ characters, upper- and lowercase, a digit and a special character).
+
+Since the release after v1.12.0, saving it signs out your other sessions, and a password changed here is kept across restarts: `ADMIN_USERNAME` and `ADMIN_PASSWORD` are applied only when the admin account is created and whenever you change them in `.env`. To recover a lost admin password, set `ADMIN_PASSWORD` to a new value and run `docker compose up -d`. See [[Environment Variables Reference]].
+
 ### Configure Settings
 
 Navigate to Settings to configure:
@@ -214,6 +226,23 @@ This will:
 3. Restart containers with new versions
 4. Run database migrations automatically
 
+Use `docker compose up -d` rather than `docker compose restart` after any `.env` change; `restart` does not re-read `.env`.
+
+### Upgrading from v1.12.0 or Earlier
+
+Check these before upgrading to the release after v1.12.0. The [Upgrade Notes in the README](https://github.com/fuomag9/caddy-proxy-manager#upgrade-notes) have the full list.
+
+- **Example secrets are rejected.** The web container refuses to start with a placeholder `SESSION_SECRET` (including the old `.env.example` value `your-secure-session-secret-here-min-32-chars`) or an example `ADMIN_PASSWORD` from an earlier README or `.env.example`. Generate a new secret; secrets stored under the placeholder are re-encrypted automatically on the next start.
+- **New variables.** `SESSION_SECRET_PREVIOUS`, `FORWARD_AUTH_ALLOWED_PORTS`, `TRUSTED_CLIENT_IP_HEADER` and `INSTANCE_SYNC_TIMEOUT_MS` are optional. The updated `docker-compose.yml` passes them to the web container; if you maintain your own compose file, add them there. See [[Environment Variables Reference]].
+- **Forward auth on a non-standard port.** If browsers reach protected sites on a port other than 80/443 (e.g. Caddy published as `8443:443`), set `FORWARD_AUTH_ALLOWED_PORTS=8443`, or portal logins and existing forward-auth sessions on that port stop working.
+- **Forward auth behind a CDN.** Portal login limits no longer trust a client-sent `X-Real-IP`; behind a CDN, set `TRUSTED_CLIENT_IP_HEADER` (see [[Security Configuration]]).
+- **Instance sync: upgrade slaves before, or together with, the master.** Proxies in front of a slave must also pass `GET` on `/api/instances/sync`. CA private keys are no longer synced, so slaves cannot issue client certificates. See [[Feature Guide Instance Sync#upgrading-from-v1120-or-earlier]].
+- **WAF custom directives** that read files, run programs, switch the WAF off, cannot be parsed or reuse a rule id are no longer sent to Caddy; the web log lists them. See [[Feature Guide WAF]].
+- **Host placeholders are literal.** `{env.*}`, `{system.*}` and `{file.*}` in default responses, error pages, path-block bodies and redirect rule targets are sent as written; request placeholders such as `{http.request.uri}` still expand.
+- **Admin password.** On the first start, a stored admin password that differs from `ADMIN_PASSWORD` (and is not `admin` or a documented example) is kept, since it was probably changed in the UI, and a warning is logged. Change `ADMIN_PASSWORD` again and run `docker compose up -d` to force it.
+- **Sign-in usernames.** The login page signs in by username only. Accounts with a password whose stored username it cannot use (e.g. an email containing `+`) get a username derived from their email on startup, shown on their Profile page as **Sign-in username**; tell those users. See [[Feature Guide User Management]].
+- **Database file permissions.** The database files lose their world permission bits on startup; a host backup job running as an unrelated user can no longer read them (see [[Rootless Docker Operation]]).
+
 ### Update with Rebuild
 
 If there are Dockerfile changes:
@@ -236,6 +265,8 @@ docker compose logs web | grep "version"
 git checkout <previous-commit>
 docker compose up --build -d
 ```
+
+After rolling back from the release after v1.12.0 to v1.12.0 or earlier, that version cannot use the CA private keys the newer release encrypted, so issuing client certificates fails there. With instance sync, reset a downgraded slave's sync key pin on the master, or its syncs fail with *"Sync key request failed with HTTP 405"*.
 
 ---
 
@@ -314,6 +345,8 @@ services:
       - "8000:80"    # HTTP on port 8000
       - "8443:443"   # HTTPS on port 8443
 ```
+
+If forward-auth protected sites are reached on these ports, list them in `.env` as `FORWARD_AUTH_ALLOWED_PORTS=8000,8443` and run `docker compose up -d` (since the release after v1.12.0); otherwise portal logins and forward-auth sessions on those ports are refused. If you change the web UI port, update `BASE_URL` to match.
 
 ### Custom Volume Paths
 
@@ -435,7 +468,8 @@ docker compose logs caddy
 ```
 
 **Common issues:**
-- Missing required environment variables
+- Missing required environment variables (`docker compose` reports `ERROR - SESSION_SECRET is required` or `ERROR - ADMIN_PASSWORD is required`)
+- A placeholder `SESSION_SECRET` or an example `ADMIN_PASSWORD` copied from the documentation
 - Port conflicts (80, 443, 3000 in use)
 - Permission denied (try rootless mode)
 
@@ -444,7 +478,8 @@ docker compose logs caddy
 **Invalid credentials:**
 - Verify `.env` file has correct values
 - Check docker logs: `docker compose logs web`
-- Ensure containers restarted after changing `.env`
+- Ensure containers were recreated after changing `.env` (`docker compose up -d`; `restart` keeps the old values)
+- If the admin password was changed in the UI, `ADMIN_PASSWORD` no longer works; see [[Troubleshooting#login-fails-with-correct-credentials]]
 
 **Rate limited:**
 - Wait 15 minutes (default block duration)

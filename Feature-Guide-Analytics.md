@@ -16,7 +16,7 @@ View traffic metrics, geographic distribution, and blocked request details for y
 
 ## Overview
 
-The Analytics page (`/analytics`) provides a real-time view of traffic flowing through your proxy hosts. Data is parsed from Caddy's structured access logs and stored in ClickHouse, a columnar database optimised for fast aggregation over millions of rows. Data is automatically retained for 90 days via ClickHouse TTL.
+The Analytics page (`/analytics`) provides a real-time view of traffic flowing through your proxy hosts. Data is parsed from Caddy's structured access logs and stored in ClickHouse, a columnar database optimised for fast aggregation over millions of rows. Data is automatically retained for 30 days by default via ClickHouse TTL.
 
 Key metrics displayed at the top:
 - **Total requests** in the selected time range
@@ -67,6 +67,12 @@ Parsed user agent statistics showing the most common browsers, crawlers, and too
 - **Crawlers:** Googlebot, Bingbot, etc.
 - **Tools:** curl, Python requests, wget, etc.
 
+Unrecognised user agents are shown as their first 32 characters.
+
+### Chart labels
+
+User-agent and protocol labels come from request data that any client can set. Since the release after v1.12.0, characters other than letters, digits, spaces and `. _ - / ( ) + : ; , @ [ ] =` are shown as `?` in these charts' labels, legends and tooltips, so a crafted `User-Agent` cannot inject HTML into the page.
+
 ---
 
 ## Blocked Requests
@@ -104,7 +110,7 @@ Analytics uses a dedicated ClickHouse container for storage. The log parser read
 | Log parser state (file offsets) | SQLite |
 | App config, users, proxy hosts | SQLite |
 
-**Data retention:** 90 days, enforced automatically by ClickHouse TTL. No manual cleanup needed.
+**Data retention:** 30 days by default, enforced automatically by ClickHouse TTL. Change it with `CLICKHOUSE_RETENTION_DAYS`; on the next startup the existing tables' TTL is migrated to the new value. No manual cleanup needed.
 
 **Configuration:** Set `CLICKHOUSE_PASSWORD` in your `.env` file. See [[Environment Variables Reference#ClickHouse Analytics]] for all options.
 
@@ -113,6 +119,8 @@ Analytics uses a dedicated ClickHouse container for storage. The log parser read
 ## Enabling and Disabling ClickHouse
 
 ClickHouse is **optional** and controlled via the `clickhouse` Docker Compose profile. It is **enabled by default** in `.env.example`.
+
+Since the release after v1.12.0, `.env.example` leaves `CLICKHOUSE_PASSWORD` empty, and `docker compose up` stops with `ERROR - CLICKHOUSE_PASSWORD is required` until you set it (or remove `clickhouse` from `COMPOSE_PROFILES`).
 
 ### To enable analytics
 

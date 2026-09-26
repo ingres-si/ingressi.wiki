@@ -13,6 +13,9 @@ When things don't work.
 7. [Database Issues](#database-issues)
 8. [Performance Issues](#performance-issues)
 9. [Secret Decryption Issues](#secret-decryption-issues)
+10. [Forward Auth Issues](#forward-auth-issues)
+11. [Instance Sync Issues](#instance-sync-issues)
+12. [WAF Issues](#waf-issues)
 
 ---
 
@@ -32,6 +35,7 @@ When things don't work.
 
 2. **Common causes:**
    - Missing required environment variables
+   - A `SESSION_SECRET` or `ADMIN_PASSWORD` copied from the documentation (see [App Refuses to Start: Example Secret or Password](#app-refuses-to-start-example-secret-or-password))
    - Port conflicts
    - Permission denied
 
@@ -46,6 +50,20 @@ When things don't work.
    lsof -i :80
    lsof -i :443
    ```
+
+---
+
+### Compose Refuses to Start: Required Variable Missing
+
+**Error:** `docker compose up` stops before creating any container with a message ending in `ERROR - SESSION_SECRET is required`, `ERROR - ADMIN_PASSWORD is required` or `ERROR - CLICKHOUSE_PASSWORD is required`
+
+**Cause:** `.env.example` leaves `SESSION_SECRET`, `ADMIN_PASSWORD` and `CLICKHOUSE_PASSWORD` empty (since the release after v1.12.0), and `docker-compose.yml` refuses to start while a required one is empty. `CLICKHOUSE_PASSWORD` is only required while the `clickhouse` profile is active.
+
+**Solution:** fill them in `.env`:
+```bash
+openssl rand -base64 32   # use one output for SESSION_SECRET, another for CLICKHOUSE_PASSWORD
+```
+Choose your own `ADMIN_PASSWORD` (12+ characters, upper- and lowercase, a digit and a symbol), then run `docker compose up -d`.
 
 ---
 
@@ -106,6 +124,7 @@ docker compose restart web
      - "8000:80"    # HTTP on 8000
      - "8443:443"   # HTTPS on 8443
    ```
+   If you move Caddy off 80/443 and use forward auth, set `FORWARD_AUTH_ALLOWED_PORTS=8000,8443` (see [Portal Says the Port Is Not Allowed](#portal-says-the-port-is-not-allowed)); if you move the web UI, update `BASE_URL`.
 
 ---
 
@@ -113,7 +132,7 @@ docker compose restart web
 
 ### App Refuses to Start: SESSION_SECRET Required
 
-**Error:** `SESSION_SECRET is required in production`
+**Error:** `SESSION_SECRET environment variable is required in production`
 
 **Solution:**
 
@@ -124,33 +143,51 @@ docker compose restart web
 
 2. **Add to .env file:**
    ```bash
-   SESSION_SECRET="your-generated-secret-here"
+   SESSION_SECRET="<output of openssl rand -base64 32>"
    ```
 
-3. **Restart containers:**
+3. **Recreate the web container** (`docker compose restart` does not re-read `.env`):
    ```bash
-   docker compose restart web
+   docker compose up -d
    ```
+
+---
+
+### App Refuses to Start: Example Secret or Password
+
+**Error:** `SESSION_SECRET is using a known insecure placeholder value. …` or `Admin credentials validation failed:` with `ADMIN_PASSWORD is an example value from the documentation; choose your own password`
+
+**Cause:** Since the release after v1.12.0, the web container refuses the placeholder secrets (including `your-secure-session-secret-here-min-32-chars` from older `.env.example` files) and the example admin passwords from earlier READMEs and `.env.example` files.
+
+**Solution:**
+
+1. Generate a new secret with `openssl rand -base64 32` and choose your own `ADMIN_PASSWORD`.
+2. Run `docker compose up -d`.
+
+Stored secrets encrypted under a placeholder secret are re-encrypted with the new one automatically on that start; nothing has to be re-entered. Replacing any other secret needs `SESSION_SECRET_PREVIOUS` (see [[Security Configuration#secret-rotation]]).
 
 ---
 
 ### Password Validation Failed
 
-**Error:** `ADMIN_PASSWORD must be at least 12 characters` or `must include uppercase`
+**Error:** `Admin credentials validation failed:` followed by e.g. `ADMIN_PASSWORD must be at least 12 characters long` or `ADMIN_PASSWORD must include both uppercase and lowercase letters`. In the UI and API: *"Password must be at least 12 characters long, …"* (or *"New password …"* when changing it).
 
 **Solution:**
 
 Ensure password meets ALL requirements:
-- 12+ characters
+- 12+ characters (at most 256 for passwords set in the app)
 - Uppercase letters (A-Z)
 - Lowercase letters (a-z)
 - Numbers (0-9)
 - Special characters (!@#$%^&*)
+- Not an example password from the documentation
 
-**Example valid password:**
+**Example:**
 ```bash
-ADMIN_PASSWORD="your-strong-password"
+ADMIN_PASSWORD="<choose-your-own: 12+ chars, upper, lower, digit, symbol>"
 ```
+
+Since the release after v1.12.0 the same policy also applies to users created by an admin and to self-registration; password changes already enforced it.
 
 ---
 
@@ -165,28 +202,43 @@ ADMIN_PASSWORD="your-strong-password"
    docker compose exec web env | grep ADMIN
    ```
 
-2. **Restart containers after .env changes:**
+2. **Recreate the web container after .env changes** (`docker compose restart` keeps the old values):
    ```bash
-   docker compose restart web
+   docker compose up -d
    ```
 
-3. **Verify password in database:**
-   - Password is hashed, can't view directly
-   - Reset via environment variable and restart
+3. **Password changed in the UI?** Since the release after v1.12.0, `ADMIN_PASSWORD` is applied only when the admin is created or when `ADMIN_USERNAME`/`ADMIN_PASSWORD` change, so a password changed on the Profile page is kept across restarts and the old environment value no longer works.
+   - To reset it, set `ADMIN_PASSWORD` to a **new** value and run `docker compose up -d`. This also restores the admin role, re-activates the account if it was disabled and signs out its sessions.
+   - On the first start after upgrading, a stored password that differs from `ADMIN_PASSWORD` is kept, with the warning `ADMIN_PASSWORD differs from the stored admin password; keeping the stored password because it was probably changed in the UI. …`. Change `ADMIN_PASSWORD` once more to force it.
 
-4. **Check for rate limiting:**
-   - Wait 15 minutes if rate limited
+   See [[Environment Variables Reference#how-admin_username-and-admin_password-are-applied]].
+
+4. **Use the sign-in username:** the login page signs in by username (ignoring case), not by email. Accounts whose email is not a valid username (e.g. it contains `+`) get a derived one, such as `alice-cpm@example.com` for `alice+cpm@example.com`; the user's Profile page shows it as **Sign-in username**. See [[Feature Guide User Management]].
+
+5. **Check for rate limiting** (see [Rate Limited](#rate-limited)):
+   - Dashboard login: wait 10 seconds
+   - Forward auth portal: wait `LOGIN_BLOCK_MS` (15 minutes by default)
    - Or restart: `docker compose restart web`
+
+---
+
+### Can't Set a Password on an OAuth-Only Account
+
+**Error:** *"Please sign in again before setting a password."*
+
+**Cause:** Since the release after v1.12.0, an account without a password can add one only within 10 minutes of signing in.
+
+**Solution:** Sign out, sign in again with OAuth, and set the password right away on the Profile page.
 
 ---
 
 ### Rate Limited
 
-**Symptom:** `Too many failed login attempts`
+**Symptom:** *"Too many requests. Please try again later."* on the dashboard login, *"Too many login attempts. Please try again later."* on the forward auth portal, or *"Too many attempts. Please try again later."* when changing a password
 
 **Solutions:**
 
-**Option 1: Wait** (default 15 minutes)
+**Option 1: Wait.** Dashboard sign-in allows 3 requests per 10 seconds per client (Better Auth's built-in limit, which only `AUTH_RATE_LIMIT_ENABLED=false` turns off). Portal logins and password changes are blocked for `LOGIN_BLOCK_MS` (15 minutes by default).
 
 **Option 2: Restart container** (clears in-memory rate limit):
 ```bash
@@ -194,13 +246,17 @@ docker compose restart web
 ```
 
 **Option 3: Adjust rate limiting:**
-```bash
-# In .env
-LOGIN_MAX_ATTEMPTS=10      # More attempts allowed
-LOGIN_BLOCK_MS=300000      # Shorter block (5 min)
+
+The forward auth portal login, password changes and account linking use the `LOGIN_*` variables. `AUTH_RATE_LIMIT_MAX`/`AUTH_RATE_LIMIT_WINDOW` only affect Better Auth's `/api/auth` endpoints other than sign-in and sign-up. The stock `docker-compose.yml` passes none of them through, so add them to the `web` service's `environment:` and run `docker compose up -d`:
+```yaml
+services:
+  web:
+    environment:
+      LOGIN_MAX_ATTEMPTS: "10"      # More attempts allowed
+      LOGIN_BLOCK_MS: "300000"      # Shorter block (5 min)
 ```
 
-See [[Environment Variables Reference]].
+The portal also limits failures per account from all clients combined (65 per hour with the defaults), so an account can be blocked even when your own client is not. See [[Environment Variables Reference#rate-limiting]].
 
 ---
 
@@ -302,13 +358,13 @@ Wildcard certificates **require DNS-01 challenge**:
 
 2. **Configure redirect URI in OAuth provider:**
    ```
-   {BASE_URL}/api/auth/oauth2/callback/{provider-id}
+   {BASE_URL}/api/auth/callback/{provider-id}
    ```
    The exact callback URL is shown in **Settings → OAuth Providers**.
 
-3. **Restart after changes:**
+3. **Recreate the web container after changes** (`docker compose restart` does not re-read `.env`):
    ```bash
-   docker compose restart web
+   docker compose up -d
    ```
 
 ---
@@ -357,9 +413,9 @@ Wildcard certificates **require DNS-01 challenge**:
    OAUTH_ISSUER="..."
    ```
 
-3. **Restart containers:**
+3. **Recreate the web container** (`docker compose restart` does not re-read `.env`):
    ```bash
-   docker compose restart web
+   docker compose up -d
    ```
 
 4. **Check logs:**
@@ -450,6 +506,16 @@ sudo usermod -aG caddypm $(whoami)
 sudo chgrp -R caddypm data/
 sudo chmod -R g+rw data/
 ```
+
+---
+
+### Backup Job Can No Longer Read the Database
+
+**Symptom:** After upgrading, a host-side backup or monitoring job gets `Permission denied` on `caddy-proxy-manager.db` (or its `-wal`/`-shm` files)
+
+**Cause:** Since the release after v1.12.0, the web container removes the world permission bits from the database files whenever it opens the database, because they hold password hashes, session tokens and encrypted secrets. Owner and group bits are left unchanged.
+
+**Solution:** Run the job as the files' owner, or give it the files' group (as in Option 3 above, with read access: `sudo chmod g+r data/caddy-proxy-manager.db*`). Adding world read access back does not last: it is removed again on the next start. If the container cannot change the mode, it logs `Could not restrict permissions on <file>: …` and keeps running.
 
 ---
 
@@ -669,30 +735,41 @@ docker compose up -d
 **Error:**
 
 ```
-[secret] HKDF decryption failed and legacy key grace period has expired. Re-encrypt this secret with the current key. Set LEGACY_KEY_CUTOFF_DATE=never to temporarily restore legacy key support.
+[secret] Failed to decrypt stored secret for DNS provider "cloudflare" credential "api_token": decryption failed with the current key and SESSION_SECRET_PREVIOUS, and the legacy key grace period has expired. ...
 ```
 
-Newer versions include the affected component in the message, for example:
+or, at startup:
 
 ```
-[secret] Failed to decrypt stored secret for DNS provider "cloudflare" credential "api_token": ...
+[secret] setting "dns_provider" cannot be decrypted with SESSION_SECRET or SESSION_SECRET_PREVIOUS; re-enter it in the UI or set SESSION_SECRET_PREVIOUS to the secret it was stored with.
+N stored secret(s) listed above could not be decrypted with SESSION_SECRET or SESSION_SECRET_PREVIOUS; ...
 ```
+
+Releases up to v1.12.0 print `[secret] Failed to decrypt stored secret …: HKDF decryption failed and the legacy key grace period has expired. …` instead.
 
 **What's happening:**
 
-Sensitive values are stored in the database encrypted at rest (`enc:v1:` prefix) using AES-256-GCM with a key derived from `SESSION_SECRET`. If `SESSION_SECRET` changes — for example after your environment variables were reset, or you generated a new secret — previously stored values can no longer be decrypted.
+Sensitive values are stored in the database encrypted at rest (`enc:v1:` prefix) using AES-256-GCM with a key derived from `SESSION_SECRET`. If `SESSION_SECRET` changes — for example after your environment variables were reset, or you generated a new secret — previously stored values can no longer be decrypted unless the old secret is in `SESSION_SECRET_PREVIOUS`.
+
+Since the release after v1.12.0, the web container tries every stored secret at startup: values that `SESSION_SECRET_PREVIOUS` (or a public placeholder secret) decrypts are re-encrypted with the current `SESSION_SECRET`, values that no key decrypts are left as stored and listed in the log, and OAuth sign-in tokens that no key decrypts are cleared (`Cleared N stored OAuth sign-in token(s) that no key decrypts; …`), since CPM does not use them.
 
 **Data stored encrypted with `SESSION_SECRET`:**
 
-- DNS provider credentials, e.g. the Cloudflare API token (**Settings → DNS Providers**) — used for DNS-01 challenges
+- DNS provider credentials, e.g. the Cloudflare API token (**Settings → DNS Providers**) — used for DNS-01 challenges. Credentials saved in plaintext by older versions (e.g. through `PUT /api/v1/settings/dns-provider`) are encrypted at startup, logged as `Encrypted N DNS provider credential(s) that were stored in plaintext`
 - OAuth provider client ID / secret (**Settings → OAuth Providers**)
+- OAuth sign-in tokens of linked accounts
 - Instance API tokens (**Instances**)
 - Instance sync master token (**Settings → Instance Sync**)
 - Imported certificate private keys (**Certificates**)
+- CA private keys (**Certificates → CA / mTLS**), since the release after v1.12.0
 
 **Solutions:**
 
-**Option 1: Re-enter the affected token/secret** (recommended)
+**Option 1: Set `SESSION_SECRET_PREVIOUS`** (recommended if you still have the old secret)
+
+Keep the new `SESSION_SECRET`, put the old value (e.g. from a backup of your `.env` file or compose config) in `SESSION_SECRET_PREVIOUS`, and run `docker compose up -d`. Startup re-encrypts everything with the new secret (`Re-encrypted N stored secret(s) with the current SESSION_SECRET`); remove `SESSION_SECRET_PREVIOUS` after that start. See [[Security Configuration#secret-rotation]].
+
+**Option 2: Re-enter the affected token/secret**
 
 Open the relevant settings page, re-enter the token/password field, and save. The value is re-encrypted with the current key. For example, if the error mentions a DNS provider credential:
 
@@ -701,11 +778,11 @@ Open the relevant settings page, re-enter the token/password field, and save. Th
 3. Re-enter the API token (reset it with your DNS provider if needed)
 4. Save
 
-**Option 2: Restore the previous SESSION_SECRET**
+**Option 3: Restore the previous SESSION_SECRET**
 
-If you still have the old value (e.g. in a backup of your `.env` file or compose config), restoring it makes all stored values decryptable again. Re-enter secrets afterwards if you want to rotate to a new secret.
+Restoring the old value as `SESSION_SECRET` also makes all stored values decryptable again. To move to a new secret later, use Option 1.
 
-**Option 3: `LEGACY_KEY_CUTOFF_DATE` (legacy-format secrets only)**
+**Option 4: `LEGACY_KEY_CUTOFF_DATE` (legacy-format secrets only)**
 
 Secrets stored by older versions used a legacy key derivation. They are supported only until a cutoff date (default `2026-06-01`). If your `SESSION_SECRET` is **unchanged** but you see the grace-period error above, you can temporarily extend or disable the cutoff:
 
@@ -714,17 +791,143 @@ Secrets stored by older versions used a legacy key derivation. They are supporte
 LEGACY_KEY_CUTOFF_DATE=never
 ```
 
-> **Note:** This does **not** help if `SESSION_SECRET` itself changed. The legacy key is also derived from `SESSION_SECRET`, so a changed secret breaks both keys. Use Option 1 or 2 instead.
+> **Note:** This does **not** help if `SESSION_SECRET` itself changed. The legacy key is also derived from `SESSION_SECRET`, so a changed secret breaks both keys. Use Option 1, 2 or 3 instead.
 
 **Find which stored values are encrypted:**
 
 ```bash
-sqlite3 data/caddy-proxy-manager.db "SELECT key FROM settings WHERE value LIKE 'enc:v1:%';"
+sqlite3 data/caddy-proxy-manager.db "SELECT key FROM settings WHERE value LIKE '%enc:v1:%';"
 ```
 
-DNS provider credentials, the instance sync master token, and other settings live in the `settings` table; instance API tokens are in the `instances` table (`apiToken` column) and certificate private keys in the `certificates` table (`privateKeyPem` column).
+DNS provider credentials, the instance sync master token, and other settings live in the `settings` table; instance API tokens are in the `instances` table (`apiToken` column), certificate private keys in the `certificates` table and CA private keys in the `ca_certificates` table (`privateKeyPem` column in both).
 
-See [[Environment Variables Reference]] for `SESSION_SECRET` and `LEGACY_KEY_CUTOFF_DATE` details.
+See [[Environment Variables Reference]] for `SESSION_SECRET`, `SESSION_SECRET_PREVIOUS` and `LEGACY_KEY_CUTOFF_DATE` details.
+
+---
+
+### Issuing a Client Certificate Fails: CA Private Key
+
+**Error:** *"The CA private key cannot be decrypted with the current SESSION_SECRET. Restore the previous secret via SESSION_SECRET_PREVIOUS or create a new CA."* in the **Issue Client Certificate** dialog
+
+**Cause:** Since the release after v1.12.0, CA private keys are encrypted with `SESSION_SECRET`, and this CA's key was stored under a secret that is no longer configured.
+
+**Solution:** Set `SESSION_SECRET_PREVIOUS` to the secret the key was stored with and run `docker compose up -d` (the key is then re-encrypted with the current secret), or create a new CA. Client certificates already issued keep working, because validating them only needs the CA certificate.
+
+On an instance sync **slave**, *"This CA has no stored private key — cannot issue client certificates"* is expected: CA private keys stay on the master. Issue client certificates on the master.
+
+---
+
+## Forward Auth Issues
+
+### Portal Says the Port Is Not Allowed
+
+**Error:** The portal shows *"This site is served on port 8443, which is not allowed for forward authentication. Ask the administrator to add it to FORWARD_AUTH_ALLOWED_PORTS."* and the web log shows:
+
+```
+[forward-auth] Rejected app.example.com:8443 because port 8443 is not listed in FORWARD_AUTH_ALLOWED_PORTS. If forward-auth protected sites are served on port 8443, add it to FORWARD_AUTH_ALLOWED_PORTS (comma-separated) and recreate the web container (docker compose up -d).
+```
+
+**Cause:** Since the release after v1.12.0, logins, redirects and sessions for protected sites on a port other than 80/443 are refused unless the port is listed in `FORWARD_AUTH_ALLOWED_PORTS`, because Caddy matches proxy hosts by hostname only. After upgrading, existing forward-auth sessions on such a port stop validating too.
+
+**Solution:**
+```bash
+# In .env (docker-compose.yml passes it to the web container)
+FORWARD_AUTH_ALLOWED_PORTS=8443
+```
+Then run `docker compose up -d`. See [[Environment Variables Reference]].
+
+---
+
+### Many Users Are Rate Limited on the Portal at Once
+
+**Symptom:** Portal logins fail with *"Too many login attempts. Please try again later."* for many users together, typically behind a CDN or another proxy in front of Caddy
+
+**Cause:** Since the release after v1.12.0, the portal counts failures per client using the rightmost `X-Forwarded-For` entry and no longer trusts a client-sent `X-Real-IP`. Behind a CDN, that entry is the CDN edge, so users behind the same edge share one limit.
+
+**Solution:**
+- Behind a CDN, set `TRUSTED_CLIENT_IP_HEADER` to the CDN's client IP header (e.g. `cf-connecting-ip`) and run `docker compose up -d`, but **only** if the origin accepts connections from the CDN alone; otherwise clients can forge the header.
+- Leave it unset when Caddy is the outermost proxy.
+- A single account can also be blocked by failures from many clients combined (65 per hour with the defaults); wait `LOGIN_BLOCK_MS` (15 minutes by default) or restart the web container.
+
+See [[Feature Guide Forward Auth#portal-login-rate-limits]].
+
+---
+
+## Instance Sync Issues
+
+Sync errors appear on the master under **Settings → Instance Sync** for each slave; slaves configured with `INSTANCE_SLAVES` report them in the master's log. See [[Feature Guide Instance Sync]] for sealed sync and sync key pinning (since the release after v1.12.0).
+
+### Slave Sync Key Changed
+
+**Error:** *"Slave sync key changed; verify the slave, then pin its new key or reset its key pin"*, with this in the master's log:
+
+```
+Instance sync: slave "<name>" presented sync key <new>, but <pinned> is pinned and the slave sent no valid rotation proof; not syncing…
+```
+
+**Cause:** The master pinned the slave's sync key, which the slave derives from its `SESSION_SECRET`, and the slave now presents another one: its `SESSION_SECRET` changed (reinstall, or a rotation without `SESSION_SECRET_PREVIOUS` or with it removed too early), or something else answers at the slave's URL.
+
+**Solution:**
+1. **Rotated secret:** put the old value in the slave's `SESSION_SECRET_PREVIOUS`, run `docker compose up -d` on the slave, then click **Sync now** on the master. The master logs `Instance sync: slave "<name>" proved its new sync key <new> with the pinned key <old>; pinned the new key`. Only then remove `SESSION_SECRET_PREVIOUS` from the slave.
+2. **Otherwise:** compare the key id in the master's log with the one the slave shows on its own **Settings → Instance Sync** page. If they match, pin the slave's new key on the master (**Key pin**). A key the slave does not show means something else answered at its address.
+
+For a slave pinned with `syncPublicKey` or `syncKeyId` in `INSTANCE_SLAVES`, the error is *"Slave sync key does not match the key configured in INSTANCE_SLAVES"*: update the entry with the slave's new key.
+
+---
+
+### Sync Timed Out
+
+**Error:** *"Sync timed out"*
+
+**Cause:** Since the release after v1.12.0, the master stops a sync request after `INSTANCE_SYNC_TIMEOUT_MS` (default 60 seconds), which covers the upload and the slave's apply including its Caddy reload. The slave may still finish applying the configuration.
+
+**Solution:** Check the slave's logs and reachability. For large configurations or slow slaves, raise `INSTANCE_SYNC_TIMEOUT_MS` on the master (at most `300000`) and run `docker compose up -d`.
+
+---
+
+### Sync Key Request Failed
+
+**Error:** *"Sync key request failed with HTTP <status>"*, *"Slave returned an invalid sync key"* or *"Slave did not acknowledge the sync (unexpected response)"*
+
+**Cause:** Before every sync the master fetches the slave's sync key with `GET /api/instances/sync` (since the release after v1.12.0), and it does not follow redirects.
+
+| Error | Usual cause |
+|-------|-------------|
+| `HTTP 401` | Wrong sync token |
+| `HTTP 404` | Wrong base URL, or a proxy or virtual host answering instead of CPM |
+| `HTTP 302`, *"Slave returned an invalid sync key"*, *"Slave did not acknowledge the sync"* | A login page, redirect or other non-CPM response in front of the slave |
+| `HTTP 405` | The slave has a pinned key but answers like v1.12.0 or earlier: it was downgraded, or a proxy refuses `GET` |
+
+**Solution:** Proxies in front of a slave must pass both `GET` and `POST` on `/api/instances/sync`, with the `Authorization` header and the query string, and must not cache the `GET` reply. After deliberately downgrading a slave to v1.12.0 or earlier, reset its key pin on the master.
+
+---
+
+### Slave Fails to Apply Synced Config During an Upgrade
+
+**Symptom:** The slave's **Settings → Instance Sync** page shows *"Failed to apply synchronized configuration"* while master and slaves run different releases
+
+**Cause:** A master on v1.12.0 or earlier sends DNS provider credentials encrypted with its own `SESSION_SECRET`, and a slave on v1.12.0 or earlier expects them that way from any master.
+
+**Solution:** Upgrade slaves before, or together with, the master. Until the master is upgraded, give each slave the master's secret as `SESSION_SECRET` or in `SESSION_SECRET_PREVIOUS`; until a slave is upgraded, it needs the master's current secret as its own `SESSION_SECRET`.
+
+---
+
+## WAF Issues
+
+### Custom Directive Lines Are Not Sent to Caddy
+
+**Symptom:** The web log shows
+
+```
+[waf] global WAF settings: 1 custom directive line(s) are not sent to Caddy and have no effect:
+  "<line>" → <reason>
+```
+
+(or the same for `proxy host "<name>" (<domains>)`), or saving a host or the WAF settings is rejected with `waf.custom_directives contains N line(s) that will be dropped and never sent to Caddy: …`
+
+**Cause:** Directives outside the allowed set (such as `Include`) were never sent to Caddy. Since the release after v1.12.0, rules that could read files, run programs or switch the WAF off (for example `@pmFromFile`, `@inspectFile`, `@validateSchema`, `setenv`, `ctl:ruleEngine`), lines Coraza cannot parse, directives continued over several lines with a trailing `\`, and rules reusing the `id:` of an earlier rule are left out as well. When one rule of a chain is dropped, the whole chain is dropped. Rules stored by older versions are kept but only reported in the log (with the source they come from); a save is rejected only for lines it newly drops.
+
+**Solution:** Rewrite or remove each listed line according to its reason, write each directive on one line, and give every rule a unique `id:`. See [[Feature Guide WAF]] for the full list of rules.
 
 ---
 
@@ -811,6 +1014,9 @@ docker compose exec web env
 - [[OAuth Authentication Setup]] - OAuth troubleshooting
 - [[Certificate Management]] - Certificate issues
 - [[Rootless Docker Operation]] - Permission issues
+- [[Feature Guide Forward Auth]] - Forward auth portal
+- [[Feature Guide Instance Sync]] - Instance sync and sync key pinning
+- [[Feature Guide WAF]] - WAF custom directives
 
 ---
 

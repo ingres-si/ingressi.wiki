@@ -9,8 +9,10 @@ Add SSO to Caddy Proxy Manager with Authentik, Keycloak, Auth0, or any OIDC prov
 3. [Environment Variables](#environment-variables)
 4. [Provider Setup Guides](#provider-setup-guides)
 5. [Redirect URI Configuration](#redirect-uri-configuration)
-6. [Account Linking](#account-linking)
-7. [Troubleshooting](#troubleshooting)
+6. [Account Creation](#account-creation)
+7. [Account Linking](#account-linking)
+8. [Passwords for OAuth Users](#passwords-for-oauth-users)
+9. [Troubleshooting](#troubleshooting)
 
 ---
 
@@ -86,8 +88,10 @@ OAUTH_USERINFO_URL="https://..."
 
 # Account creation and linking
 AUTH_ALLOW_OAUTH_REGISTRATION=false  # Allow first-time OAuth/OIDC users to create accounts
-OAUTH_ALLOW_AUTO_LINKING=false        # Auto-link identities to existing accounts
+OAUTH_ALLOW_AUTO_LINKING=false        # Trust this IdP to prove ownership of the account with the same email
 ```
+
+See [Account Creation](#account-creation) and [Account Linking](#account-linking).
 
 ### Complete Example
 
@@ -122,8 +126,8 @@ See [[Environment Variables Reference]] for detailed documentation.
    - Name: `Caddy Proxy Manager`
    - Authorization flow: `default-provider-authorization-implicit-consent`
    - Client type: `Confidential`
-   - Redirect URIs: `{BASE_URL}/api/auth/oauth2/callback/{provider-id}`
-     - Example: `https://proxy.example.com/api/auth/callback/oauth2`
+   - Redirect URIs: `{BASE_URL}/api/auth/callback/{provider-id}`
+     - Example (environment-configured provider named `Authentik`): `https://proxy.example.com/api/auth/callback/authentik`
 
 4. Click "Create"
 5. Note the `Client ID` and `Client Secret`
@@ -157,11 +161,13 @@ OAUTH_CLIENT_SECRET="your-client-secret"
 OAUTH_ISSUER="https://auth.example.com/application/o/caddy-proxy/"
 ```
 
-**Step 5: Restart**
+**Step 5: Recreate the web container**
 
 ```bash
-docker compose restart web
+docker compose up -d web
 ```
+
+`docker compose restart` does not re-read `.env`, so it would keep the old values.
 
 ---
 
@@ -182,7 +188,7 @@ docker compose restart web
 1. Access Type: `confidential`
 2. Valid Redirect URIs:
    ```
-   {BASE_URL}/api/auth/oauth2/callback/{provider-id}
+   {BASE_URL}/api/auth/callback/{provider-id}
    ```
 3. Save
 
@@ -223,7 +229,7 @@ OAUTH_ISSUER="https://keycloak.example.com/realms/master"
 
 1. Allowed Callback URLs:
    ```
-   {BASE_URL}/api/auth/oauth2/callback/{provider-id}
+   {BASE_URL}/api/auth/callback/{provider-id}
    ```
 
 2. Save
@@ -254,7 +260,7 @@ For any OIDC-compliant provider:
 **Step 1: Create OAuth Client**
 
 1. Create OAuth2/OIDC client in your provider
-2. Set redirect URI: `{BASE_URL}/api/auth/oauth2/callback/{provider-id}`
+2. Set redirect URI: `{BASE_URL}/api/auth/callback/{provider-id}`
 3. Get client ID and secret
 
 **Step 2: Find OIDC Discovery URL**
@@ -285,23 +291,23 @@ The redirect URI is where the OAuth provider sends users after authentication.
 ### Format
 
 ```
-{BASE_URL}/api/auth/oauth2/callback/{provider-id}
+{BASE_URL}/api/auth/callback/{provider-id}
 ```
 
 The `{provider-id}` is unique per provider:
 - **UI-created providers:** a random UUID (e.g. `a1b2c3d4-...`)
-- **Environment-configured providers:** derived from `OAUTH_PROVIDER_NAME` (lowercased slug with hash suffix, e.g. `authentik-QXV0aG`)
+- **Environment-configured providers:** derived from `OAUTH_PROVIDER_NAME`: lowercased, with each run of characters other than `a-z` and `0-9` replaced by `-` (e.g. `Authentik` → `authentik`, `My Provider` → `my-provider`)
 
 The exact callback URL for each provider is displayed in **Settings → OAuth Providers**.
 
 ### Examples
 
 ```
-https://proxy.example.com/api/auth/oauth2/callback/a1b2c3d4-e5f6-7890-abcd-ef1234567890
-https://proxy.example.com/api/auth/oauth2/callback/authentik-QXV0aG
+https://proxy.example.com/api/auth/callback/a1b2c3d4-e5f6-7890-abcd-ef1234567890
+https://proxy.example.com/api/auth/callback/authentik
 ```
 
-> **Upgrading from < 1.0-RC:** The old callback URL format (`/api/auth/callback/oauth2`) no longer works. You must update the redirect URI in your OAuth provider to the new format.
+> **Upgrading from < 1.0-RC:** the fixed callback URL `/api/auth/callback/oauth2` was replaced by a per-provider URL; copy the exact Callback URL from **Settings → OAuth Providers** into your OAuth provider.
 
 ### Important Notes
 
@@ -322,45 +328,51 @@ https://proxy.example.com/api/auth/oauth2/callback/authentik-QXV0aG
 
 ---
 
+## Account Creation
+
+A first-time OAuth/OIDC identity creates a CPM account only when `AUTH_ALLOW_OAUTH_REGISTRATION=true`. It is `false` by default and applies to UI-configured and environment-configured providers alike. With it off, only identities already linked to an account, or linked through [auto-linking](#account-linking), can sign in.
+
+*(since the release after v1.12.0)* With `AUTH_ALLOW_OAUTH_REGISTRATION=false`, an OAuth sign-in can no longer create an account even if the client explicitly asks for sign-up.
+
+New OAuth accounts get the **user** role, unless `AUTH_ALLOW_OAUTH_ROLE_FROM_CLAIMS=true` lets the IdP's claims set it. See [[Feature Guide User Management]].
+
+---
+
 ## Account Linking
 
-### Manual Linking (Default)
+Attaching an OAuth identity to an existing CPM user requires **Auto-link accounts** to be enabled for that provider: in **Settings → OAuth Providers**, or with `OAUTH_ALLOW_AUTO_LINKING=true` for environment-configured providers. The switch marks the provider as trusted to prove that its identity owns the CPM account with the same email address, so leave it off for any IdP where users can register an arbitrary email themselves.
 
-Users can link OAuth to existing accounts from the profile page:
+### With auto-linking enabled
 
-1. Log in with username/password
-2. Navigate to Profile
-3. Click "Link OAuth Account"
-4. Authenticate with OAuth provider
-5. Accounts are linked
+- Signing in through the provider links the identity to the existing user with the matching email.
+- **Profile → OAuth Connections → Link {Provider}** links the provider to the signed-in account. The provider's email must match the signed-in user's email.
 
-**Benefits:**
-- User controls linking
-- More secure
-- Prevents accidental linking
+### With auto-linking disabled (default)
 
-### Automatic Linking
-
-Enable with `OAUTH_ALLOW_AUTO_LINKING=true`
-
-**How it works:**
-- User logs in with OAuth
-- If account exists without password, automatically links
-- If account has password, requires manual linking
-
-**Use cases:**
-- Migrating from password to OAuth
-- Pre-created accounts without passwords
-- Simplified onboarding
-
-**Security consideration:**
-- Less secure than manual linking
-- User doesn't confirm the link
-- Only recommended for trusted environments
+Both paths are refused. On the Profile page the **Link {Provider}** button is disabled, with the hint *"Enable "Auto-link accounts" for {Provider} in Settings → OAuth Providers to allow linking."*
 
 ### Unlinking Accounts
 
-Users can unlink their OAuth account from the **Profile** page, provided they have a password set first. This removes all OAuth account links and reverts to credentials-only login.
+Users can unlink their OAuth account from **Profile → OAuth Connections → Unlink OAuth Account**. This removes all OAuth account links and leaves username/password sign-in.
+
+*(since the release after v1.12.0)* Unlinking requires a working username/password sign-in: a password and a sign-in username the login page accepts (see [[Feature Guide User Management]]). Otherwise the button is not shown, the Profile page explains what is missing, and the request fails with *"Cannot unlink OAuth: You must set a password first"*. Users who set a password on an older release must change it once before the button appears. The confirmation dialog shows the username to sign in with afterwards.
+
+Better Auth's own `/api/auth/unlink-account` endpoint is disabled; unlinking works only through the Profile page.
+
+---
+
+## Passwords for OAuth Users
+
+*(since the release after v1.12.0)*
+
+An OAuth-only user can add a password from **Profile → Set Password** to sign in with credentials as well:
+
+- It only works within 10 minutes of signing in, because there is no current password to prove. Otherwise it fails with *"Please sign in again before setting a password."*: sign out, sign in again with OAuth, and set the password right away.
+- The password must meet the password policy (12+ characters, upper- and lowercase letters, a digit and a special character).
+- Setting it signs out the user's other dashboard sessions and all of their forward-auth sessions. API tokens are kept.
+- The user then signs in at `/login` with the **Sign-in username** shown on the Profile page, a username made from their email address.
+
+See [[Feature Guide User Management]] for the password policy and sign-in usernames.
 
 ---
 
@@ -380,12 +392,12 @@ Users can unlink their OAuth account from the **Profile** page, provided they ha
 
 2. Verify redirect URI in OAuth provider (check **Settings → OAuth Providers** for exact URL):
    ```
-   {BASE_URL}/api/auth/oauth2/callback/{provider-id}
+   {BASE_URL}/api/auth/callback/{provider-id}
    ```
 
-3. Restart containers:
+3. Recreate the web container (`docker compose restart` does not re-read `.env`):
    ```bash
-   docker compose restart web
+   docker compose up -d web
    ```
 
 ---
@@ -430,7 +442,7 @@ Users can unlink their OAuth account from the **Profile** page, provided they ha
    docker compose logs web | grep -i oauth
    ```
 
-4. Restart containers after changes
+4. Recreate the web container after changes (`docker compose up -d web`)
 
 ---
 
@@ -468,18 +480,56 @@ Users can unlink their OAuth account from the **Profile** page, provided they ha
 
 **Symptom:** Can't link OAuth to existing account
 
-**Cause:** Account already has password or auto-linking disabled
+**Cause:** Auto-linking is disabled for the provider, or the provider's email does not match the CPM account's email
 
 **Solution:**
 
-1. Enable auto-linking:
+1. Enable **Auto-link accounts** for the provider in **Settings → OAuth Providers**, or for an environment-configured provider:
    ```bash
    OAUTH_ALLOW_AUTO_LINKING=true
    ```
+   Only do this for an IdP you trust to prove email ownership (see [Account Linking](#account-linking)).
 
-2. Or use manual linking from profile page
+2. Make sure the email address at the provider matches the CPM account's email
 
-3. Ensure account doesn't already have password set
+---
+
+### New OAuth Users Cannot Sign In
+
+**Symptom:** A user without a CPM account signs in with OAuth and is not logged in
+
+**Cause:** `AUTH_ALLOW_OAUTH_REGISTRATION` is `false` (the default), so first-time identities cannot create accounts
+
+**Solution:**
+
+1. Create the account on the **Users** page with the same email and enable auto-linking for the provider, or
+2. Set `AUTH_ALLOW_OAUTH_REGISTRATION=true` and recreate the web container (`docker compose up -d web`)
+
+See [Account Creation](#account-creation).
+
+---
+
+### Cannot Set a Password
+
+**Error:** `Please sign in again before setting a password.`
+
+**Cause:** The account has no password yet, and the current session was signed in more than 10 minutes ago
+
+**Solution:** Sign out, sign in again with OAuth, and set the password right away. See [Passwords for OAuth Users](#passwords-for-oauth-users).
+
+---
+
+### Unlink Button Missing
+
+**Symptom:** The Profile page shows no **Unlink OAuth Account** button
+
+**Cause:** The login page could not sign the user in with a password: no password is set, the password was set on an older release, or the account has no usable sign-in username
+
+**Solution:**
+
+1. Follow the hint on the Profile page
+2. Set a password, or change it once if it was set on an older release
+3. If no sign-in username could be made from the email address, ask an administrator to change the account's email
 
 ---
 
@@ -498,7 +548,7 @@ See [[Feature Guide Forward Auth]] for details.
 - [[Environment Variables Reference]] - OAuth variable documentation
 - [[Security Configuration]] - OAuth security considerations
 - [[Feature Guide Forward Auth]] - Forward auth portal (uses OAuth login)
-- [[Feature Guide User Management]] - User roles and OAuth user management
+- [[Feature Guide User Management]] - User roles, passwords, sign-in usernames and OAuth user management
 - [[Installation Guide]] - Initial setup
 - [[Troubleshooting]] - General troubleshooting
 

@@ -32,7 +32,7 @@ This lets you host multiple services behind one domain and control who reaches w
 
 ### Roles
 
-A role is a named label attached to one or more client certificates. Roles are managed on the **Certificates → CA / mTLS** tab under **Roles**.
+A role is a named label attached to one or more client certificates. Roles are managed on the **Certificates → Roles** tab.
 
 ### Access rules
 
@@ -56,11 +56,13 @@ On the **Certificates → CA / mTLS** tab:
 1. Generate a CA if you haven't already.
 2. Issue client certificates for your users/services.
 
+With [[Feature Guide Instance Sync]], issue certificates on the master. Since the release after v1.12.0, CA private keys are not synced. Slaves enforce mTLS with the synced CA and client certificates, but cannot issue new ones.
+
 ### 2. Create roles
 
 On the same page, switch to the **Roles** tab:
-1. Click **Create Role**.
-2. Name it (e.g. "ops").
+1. Click **Create New Role**.
+2. Name it (e.g. "ops") and click **Create Role**.
 3. Assign certificates to the role.
 
 ### 3. Configure the proxy host
@@ -136,6 +138,8 @@ CPM supports two trust models for mTLS on a proxy host:
 
 Select individual certificates or roles. CPM derives the CAs automatically and pins to the selected leaf certificates. This is more restrictive — only the explicitly selected certificates pass the TLS handshake.
 
+Since the release after v1.12.0, hosts get separate TLS client-authentication policies when their trusted CAs or their pinned certificates differ. Two hosts that pin different certificates from the same CA therefore each accept only their own certificates in the handshake. In v1.12.0 and earlier, hosts with the same CA set shared one policy, which trusted the certificates pinned by all of them.
+
 ### CA-based trust (legacy model)
 
 Select entire CAs. Any non-revoked certificate signed by those CAs passes the TLS handshake. RBAC rules then control path-level access.
@@ -162,12 +166,14 @@ mTLS RBAC is fully manageable via the REST API (admin only):
 
 - `GET /api/v1/mtls-roles` — List all roles
 - `POST /api/v1/mtls-roles` — Create a role
+- `GET /api/v1/mtls-roles/:id` — Get a role with the IDs of its certificates
 - `PUT /api/v1/mtls-roles/:id` — Update a role
 - `DELETE /api/v1/mtls-roles/:id` — Delete a role
-- `GET /api/v1/mtls-roles/:id/certificates` — List certificates in a role
-- `PUT /api/v1/mtls-roles/:id/certificates` — Set certificate assignments
-- `GET /api/v1/proxy-hosts/:id/access-rules` — List access rules for a host
-- `PUT /api/v1/proxy-hosts/:id/access-rules` — Set access rules for a host
+- `POST /api/v1/mtls-roles/:id/certificates` — Add a certificate to a role
+- `DELETE /api/v1/mtls-roles/:id/certificates/:certId` — Remove a certificate from a role
+- `GET /api/v1/proxy-hosts/:id/mtls-access-rules` — List access rules for a host
+- `POST /api/v1/proxy-hosts/:id/mtls-access-rules` — Add an access rule
+- `GET|PUT|DELETE /api/v1/proxy-hosts/:id/mtls-access-rules/:ruleId` — Read, update or delete a rule
 
 See `/api-docs` for full schemas.
 
@@ -189,12 +195,17 @@ This is expected (fail-closed). Re-issue a certificate or change the proxy host'
 
 Only non-revoked certificates from managed CAs appear. Check the certificate's status on the CA / mTLS tab.
 
+### Cannot issue a client certificate
+
+If issuing fails with *"The CA private key cannot be decrypted with the current SESSION_SECRET. Restore the previous secret via SESSION_SECRET_PREVIOUS or create a new CA."*, or if the CA offers no option to issue (a CA imported without its key, or any CA on an Instance Sync slave), see [[Certificate Management]].
+
 ---
 
 ## Related Documentation
 
 - [[Certificate Management]] - CA and certificate operations
 - [[Feature Guide Proxy Hosts]] - Proxy host configuration
+- [[Feature Guide Instance Sync]] - What slaves receive of your CAs
 - [[Security Configuration]] - Production security hardening
 
 ---

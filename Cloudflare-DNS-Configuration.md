@@ -1,6 +1,6 @@
 # Cloudflare DNS Configuration
 
-> **This page has moved.** Caddy Proxy Manager now supports 12 DNS providers, not just Cloudflare.
+> **This page has moved.** Caddy Proxy Manager now supports 21 DNS providers, not just Cloudflare.
 >
 > See **[[DNS Provider Configuration]]** for the full guide, including Cloudflare setup instructions.
 
@@ -282,6 +282,10 @@ Create separate proxy host with `example.com`
 4. **Store token securely** (chmod 600 .env)
 5. **Revoke compromised tokens** immediately in Cloudflare
 
+### Token Storage in CPM
+
+CPM stores the API token encrypted with a key derived from `SESSION_SECRET`, like the other DNS provider secrets. Since the release after v1.12.0 this also covers the legacy `cloudflare` setting: the token is encrypted when saved (including through `PUT /api/v1/settings/cloudflare`), and a token stored in plaintext by an older release, or copied in plaintext into **Settings → DNS Providers** by the legacy migration, is encrypted on the next start. See [[DNS Provider Configuration#credential-storage]].
+
 ---
 
 ## Troubleshooting
@@ -461,4 +465,3 @@ docker compose exec caddy ls -la /data/caddy/certificates/
 ---
 
 **Need help?** [Open an issue](https://github.com/fuomag9/caddy-proxy-manager/issues) with error details (NO API tokens!).
->>>>>>> Stashed changes

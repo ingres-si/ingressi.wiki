@@ -128,6 +128,19 @@ See [[Feature Guide Forward Auth]] for full setup.
 
 Add path-based routing rules to send different URL paths to different upstreams. For example, `/api/*` to one backend and `/ws/*` to another. Each rule specifies a path prefix and one or more upstream targets.
 
+### Error Pages, Path Blocks and Redirects
+
+The host dialog can also serve responses you write yourself:
+- **Error Pages**: a custom body and content type for error status codes (e.g. 502/503 when the upstream is down); the original status code is kept
+- **Path Blocks**: a status code and an optional body for blocked paths
+- **Redirects**: from a path (**From Path**) to **To URL / Path**, with a status code
+
+Global fallback error pages are configured under **Settings → Error Pages**, and the response for unknown hosts and direct IP access under **Settings → Default Response**.
+
+**Placeholders (since the release after v1.12.0):** in error page bodies and content types (per host and global), path block bodies, and the default response body, headers and redirect URL, Caddy request placeholders such as `{http.request.uri}` and `{http.request.host}` are still expanded, while host placeholders (`{env.*}`, `{system.*}` and `{file.*}`) are sent literally, exactly as written. For example, a default response redirect URL of `https://{env.PRIMARY_DOMAIN}{http.request.uri}` now sends `{env.PRIMARY_DOMAIN}` as text; write the host name out instead: `https://www.example.com{http.request.uri}`.
+
+Per-host **Redirects** take no placeholders at all: CPM removes every `{…}` from **From Path** and **To URL / Path** when the host is saved, as older releases did. A target of `https://www.example.com{http.request.uri}` is stored as `https://www.example.com`.
+
 ### mTLS RBAC
 
 When mTLS is enabled, you can add path-based access rules that restrict which client certificates (by role or individually) can reach specific URL paths.
@@ -143,6 +156,8 @@ Enable the WAF per host in the host dialog. Three options:
 - **Custom** — override with host-specific WAF settings (enable/disable, OWASP CRS, custom directives)
 
 Custom mode also supports per-host rule suppression. Events from this host appear in **WAF → Events** filtered by host.
+
+Custom directives are checked when you save the host: a newly added line that CPM would not send to Caddy (for example `SecRuleRemoveByTag` or `ctl:ruleEngine=Off`) is rejected with the reason (see [[Feature Guide WAF#accepted-and-dropped-directives]]).
 
 See [[Feature Guide WAF]] for full WAF setup.
 
@@ -233,6 +248,10 @@ Checks:
    ```bash
    docker compose logs caddy | grep -i acme
    ```
+
+### `{env.…}` or `{file.…}` shows up literally in a response
+
+Since the release after v1.12.0, host placeholders in error pages, path block bodies and the default response (body, headers and redirect URL) are not expanded (see [Error Pages, Path Blocks and Redirects](#error-pages-path-blocks-and-redirects)). Replace them with the literal value. Request placeholders such as `{http.request.uri}` still work there. Per-host redirect targets drop every `{…}` placeholder when the host is saved.
 
 ### Search results look stale
 

@@ -196,8 +196,16 @@ When you set PUID/PGID to match your host user:
 ls -la data/
 # Output:
 drwxr-xr-x  5 john john 4096 Dec 28 12:00 .
--rw-r--r--  1 john john  524288 Dec 28 12:00 caddy-proxy-manager.db
+-rw-r-----  1 john john  524288 Dec 28 12:00 caddy-proxy-manager.db
 ```
+
+### Database File Permissions
+
+The SQLite database holds password hashes, session tokens and encrypted secrets. Since the release after v1.12.0, the web container removes the world permission bits from `caddy-proxy-manager.db` and its `-journal`, `-wal` and `-shm` files whenever it opens the database (so `-rw-r--r--` becomes `-rw-r-----`). Owner and group bits are left unchanged:
+
+- Access through the files' owner or group keeps working, e.g. a host backup job running as the owner or in the group (see [Can't Edit Files on Host](#cant-edit-files-on-host), Option C).
+- A job running as an unrelated user can no longer read the database. Adding world read access back does not last: it is removed again on the next start.
+- If the mode cannot be changed (e.g. the files belong to another user), the web container logs `Could not restrict permissions on <file>: …` and keeps running.
 
 ### Permission Issues
 
@@ -378,6 +386,8 @@ chmod -R 755 data/ caddy-data/ caddy-config/ caddy-logs/
 # Start containers
 docker compose up -d
 ```
+
+On start, the web container removes the world permission bits this adds to the database files again (see [Database File Permissions](#database-file-permissions)).
 
 **Solution 2: Rebuild with your user ID**
 ```bash

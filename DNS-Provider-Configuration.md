@@ -11,7 +11,8 @@ Get wildcard certificates and validate domains without opening ports 80/443 usin
 5. [Per-Certificate Provider Override](#per-certificate-provider-override)
 6. [Using Wildcard Certificates](#using-wildcard-certificates)
 7. [Migrating from Cloudflare-Only Settings](#migrating-from-cloudflare-only-settings)
-8. [Troubleshooting](#troubleshooting)
+8. [Credential Storage](#credential-storage)
+9. [Troubleshooting](#troubleshooting)
 
 ---
 
@@ -34,7 +35,7 @@ The flow:
 
 ## Supported Providers
 
-CPM supports 21 DNS providers via a pluggable registry. Credentials for password-type fields are encrypted at rest with AES-256-GCM.
+CPM supports 21 DNS providers via a pluggable registry. Credentials for password-type fields are encrypted at rest with AES-256-GCM (see [Credential Storage](#credential-storage)).
 
 | Provider | Fields | Notes |
 |----------|--------|-------|
@@ -311,6 +312,22 @@ Caddy will automatically request the wildcard certificate via DNS-01 using your 
 ## Migrating from Cloudflare-Only Settings
 
 If you previously used the legacy Cloudflare-only settings (Settings → Cloudflare tab), your configuration is automatically migrated to the new multi-provider format. No manual action is required. The Cloudflare credentials appear as a provider entry in **Settings → DNS Providers**.
+
+The migration copies the API token as it was stored. Since the release after v1.12.0, a token left in plaintext by the migration, and the one in the legacy `cloudflare` setting itself, are encrypted on the next start (see [Credential Storage](#credential-storage)).
+
+---
+
+## Credential Storage
+
+Password-type credential fields (API tokens, secrets, passwords) are stored encrypted with AES-256-GCM, using a key derived from `SESSION_SECRET`. `GET /api/v1/settings/dns-provider` never returns them; it only lists which fields are set (`configuredFields`).
+
+Since the release after v1.12.0:
+
+- Providers saved through the REST API (`PUT /api/v1/settings/dns-provider`) are stored encrypted, as the dashboard stores them. Older releases stored credentials saved this way in plaintext.
+- The legacy Cloudflare token is encrypted when it is saved (`PUT /api/v1/settings/cloudflare`).
+- On startup, credentials still stored in plaintext are encrypted: providers saved through the REST API by an older release, the Cloudflare token copied by the migration above, and the legacy `cloudflare` setting. The web container logs `Encrypted N DNS provider credential(s) that were stored in plaintext`. Nothing has to be re-entered.
+- To change `SESSION_SECRET`, put the old value in `SESSION_SECRET_PREVIOUS`; stored credentials are re-encrypted with the new secret on the next start (see [[Security Configuration#secret-rotation]]). A credential that no key decrypts has to be re-entered; see [[Troubleshooting#secret-decryption-issues]].
+- With instance sync, a master on this release seals provider credentials to each upgraded slave's sync key, and the slave stores them encrypted with its own `SESSION_SECRET`. A slave on v1.12.0 or earlier, or any slave of a master on v1.12.0 or earlier, still receives them encrypted with the master's `SESSION_SECRET` (see [[Feature Guide Instance Sync]]).
 
 ---
 
