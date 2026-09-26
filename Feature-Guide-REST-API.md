@@ -62,7 +62,7 @@ Tokens are stored as SHA-256 hashes in the database. The raw token cannot be rec
 
 Admin users can view and delete any token. Non-admin users can only manage their own tokens.
 
-Since the release after v1.12.0, changing a password signs out the user's other sessions but does not revoke their API tokens; delete a token here if it may be compromised. Deleting a user deletes the tokens they created.
+Since v1.13.0, changing a password signs out the user's other sessions but does not revoke their API tokens; delete a token here if it may be compromised. Deleting a user deletes the tokens they created.
 
 ---
 
@@ -101,7 +101,7 @@ Since the release after v1.12.0, changing a password signs out the user's other 
 | OAuth Providers | GET, POST, PUT, DELETE | `/api/v1/oauth-providers` |
 | Caddy Apply | POST | `/api/v1/caddy/apply` |
 
-PUT `/api/v1/instances/:id` and the sync key routes (`/api/v1/instances/:id/sync-key-pin`, `/api/v1/instances/sync-key-pins`, `/api/v1/instances/sync-key`) are available since the release after v1.12.0.
+PUT `/api/v1/instances/:id` and the sync key routes (`/api/v1/instances/:id/sync-key-pin`, `/api/v1/instances/sync-key-pins`, `/api/v1/instances/sync-key`) are available since v1.13.0.
 
 All endpoints return JSON. Error responses use standard HTTP status codes (400, 401, 403, 404, 500) with a JSON body containing an `error` field; a 500 response also carries an `errorId` to find the matching entry in the web container log.
 
@@ -111,7 +111,7 @@ All endpoints return JSON. Error responses use standard HTTP status codes (400, 
 
 ### Instances and sync key pins
 
-*(since the release after v1.12.0)*
+*(since v1.13.0)*
 
 These endpoints are admin only. See [[Feature Guide Instance Sync]] for how sync key pinning works.
 
@@ -137,16 +137,33 @@ Read the slave's key over a channel you trust, not through the sync connection.
 
 ### Users
 
-- `GET /api/v1/users`, `GET /api/v1/users/:id` and `PUT /api/v1/users/:id` responses include `username`, the user's sign-in username (since the release after v1.12.0). They never include the password hash.
-- `POST /api/v1/users` applies the password policy (since the release after v1.12.0): 12+ characters, upper- and lowercase letters, a digit and a special character. A weak password gets `400` with the missing requirements, e.g. `{"error":"Password must be at least 12 characters long, must include at least one number"}`.
-- `DELETE /api/v1/users/:id` also deletes the user's sessions, API tokens, sign-in methods, forward-auth sessions and grants, and group memberships (since the release after v1.12.0).
+- `GET /api/v1/users`, `GET /api/v1/users/:id` and `PUT /api/v1/users/:id` responses include `username`, the user's sign-in username (since v1.13.0), or `null` when the account has none. They never include the password hash.
+- `POST /api/v1/users` applies the password policy (since v1.13.0): 12+ characters, upper- and lowercase letters, a digit and a special character. A weak password gets `400` with the missing requirements, e.g. `{"error":"Password must be at least 12 characters long, must include at least one number"}`.
+- `DELETE /api/v1/users/:id` also deletes the user's sessions, API tokens, sign-in methods, forward-auth sessions and grants, and group memberships (since v1.13.0).
 
-See [[Feature Guide User Management]].
+**Sign-in usernames** *(since v1.13.1)*:
+
+- `"username"` in `PUT /api/v1/users/:id` (admin only, also for your own account) sets the user's sign-in username. `POST /api/v1/users` accepts it too; without it, the new user gets their email address as username only when that address is a valid username no other account uses, and no username otherwise. CPM no longer makes a username up from the email address.
+- A username must be 3–255 characters of lowercase letters (`a-z`), digits and `_ . @ -` (surrounding whitespace is removed), and must not be another account's username, email address or forward-auth portal name (the `<name>` of an email `<name>@localhost`), ignoring case. Otherwise the request gets `400`, e.g. `{"error":"Username must be 3-255 characters long and use only lowercase letters (a-z), digits and the characters _ . @ -"}` or `{"error":"Another account already signs in with this name or has it as its email address"}`.
+- `"username": null`, or no `username`, leaves the username unchanged, so a `GET` response can be sent back as it is. Sending the username the user already has is no change either.
+- Changing `email` leaves `username` unchanged. An email address that is another account's email or username (for a `@localhost` address, also when the part before `@localhost` is another account's username) gets `400` with the reason.
+- A request refused with `400` changes nothing: `PUT` does not apply `role` or `status` either, and `POST` creates no user.
+- A changed username is recorded in the audit log as `Changed user <id> sign-in username to <username>`.
+
+```bash
+# Set the sign-in username of user 5
+curl -s -X PUT -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"username": "alice"}' \
+  https://your-instance:3000/api/v1/users/5 | jq
+```
+
+See [[Feature Guide User Management#sign-in-usernames]].
 
 ### Settings
 
-- **DNS provider credentials** saved through `PUT /api/v1/settings/dns-provider` are stored encrypted, as the dashboard form stores them, and so is the token of the legacy `cloudflare` group (since the release after v1.12.0). Credentials that older releases stored in plaintext are encrypted on startup, logged as `Encrypted N DNS provider credential(s) that were stored in plaintext`. `GET` responses only list which credential fields are set.
-- **WAF custom directives.** `PUT /api/v1/settings/waf`, and proxy host saves with `waf` settings, reject only the directive lines that the save newly drops (since the release after v1.12.0). A stored line that a newer release no longer sends to Caddy does not block unrelated changes; it is left out of the generated config and reported in the web container log. See [[Feature Guide WAF]].
+- **DNS provider credentials** saved through `PUT /api/v1/settings/dns-provider` are stored encrypted, as the dashboard form stores them, and so is the token of the legacy `cloudflare` group (since v1.13.0). Credentials that older releases stored in plaintext are encrypted on startup, logged as `Encrypted N DNS provider credential(s) that were stored in plaintext`. `GET` responses only list which credential fields are set.
+- **WAF custom directives.** `PUT /api/v1/settings/waf`, and proxy host saves with `waf` settings, reject only the directive lines that the save newly drops (since v1.13.0). A stored line that a newer release no longer sends to Caddy does not block unrelated changes; it is left out of the generated config and reported in the web container log. See [[Feature Guide WAF]].
 
 ---
 

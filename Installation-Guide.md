@@ -51,7 +51,7 @@ cp .env.example .env
 
 ### Step 3: Configure Environment Variables
 
-`.env.example` leaves `SESSION_SECRET`, `ADMIN_PASSWORD` and `CLICKHOUSE_PASSWORD` empty, and `docker compose` refuses to start until you fill them in (since the release after v1.12.0; the example `SESSION_SECRET` and `ADMIN_PASSWORD` values older `.env.example` files shipped are now rejected).
+`.env.example` leaves `SESSION_SECRET`, `ADMIN_PASSWORD` and `CLICKHOUSE_PASSWORD` empty, and `docker compose` refuses to start until you fill them in (since v1.13.0; the example `SESSION_SECRET` and `ADMIN_PASSWORD` values older `.env.example` files shipped are now rejected).
 
 Generate the secrets:
 
@@ -185,7 +185,7 @@ After first login, change your password from the profile page:
 
 The new password must meet the same policy (12+ characters, upper- and lowercase, a digit and a special character).
 
-Since the release after v1.12.0, saving it signs out your other sessions, and a password changed here is kept across restarts: `ADMIN_USERNAME` and `ADMIN_PASSWORD` are applied only when the admin account is created and whenever you change them in `.env`. To recover a lost admin password, set `ADMIN_PASSWORD` to a new value and run `docker compose up -d`. See [[Environment Variables Reference]].
+Since v1.13.0, saving it signs out your other sessions, and a password changed here is kept across restarts: `ADMIN_USERNAME` and `ADMIN_PASSWORD` are applied only when the admin account is created and whenever you change them in `.env`. To recover a lost admin password, set `ADMIN_PASSWORD` to a new value and run `docker compose up -d`. See [[Environment Variables Reference]].
 
 ### Configure Settings
 
@@ -228,9 +228,16 @@ This will:
 
 Use `docker compose up -d` rather than `docker compose restart` after any `.env` change; `restart` does not re-read `.env`.
 
+### Upgrading from v1.13.0
+
+- **Sign-in usernames are no longer generated from email addresses.** v1.13.0 could give an account a sign-in username made from its email address (`alice+cpm@example.com` → `alice-cpm@example.com`, with `-2`, `-3`, … added on a collision) when the account was created or its password or profile changed, and on every start for each account with a password whose stored username the login page could not use. Such a username can be somebody else's address. v1.13.1 removes this and leaves stored usernames as they are.
+  - Before upgrading, save the lines `Gave user <id> the sign-in username <username>` from the web container log (`docker compose logs web | grep "Gave user"`); recreating the container usually discards its log. Review those accounts' usernames on the **Users** page (**edit** → **Username**).
+  - Usernames generated outside startup were not logged. After upgrading, v1.13.1 logs a warning on every start, without changing anything, for each username that is an email address other than the account's own or that also reaches another account (`Sign-in username "…" of user <id> …`). See [[Troubleshooting#sign-in-username-warnings-on-startup]].
+  - Accounts without a usable username whose email address is not a valid username, or is already used by another account, now stay without one until an administrator sets it; their Profile page says so. See [[Feature Guide User Management#sign-in-usernames]].
+
 ### Upgrading from v1.12.0 or Earlier
 
-Check these before upgrading to the release after v1.12.0. The [Upgrade Notes in the README](https://github.com/fuomag9/caddy-proxy-manager#upgrade-notes) have the full list.
+Check these before upgrading to v1.13.0 or later. The [Upgrade Notes in the README](https://github.com/fuomag9/caddy-proxy-manager#upgrade-notes) have the full list.
 
 - **Example secrets are rejected.** The web container refuses to start with a placeholder `SESSION_SECRET` (including the old `.env.example` value `your-secure-session-secret-here-min-32-chars`) or an example `ADMIN_PASSWORD` from an earlier README or `.env.example`. Generate a new secret; secrets stored under the placeholder are re-encrypted automatically on the next start.
 - **New variables.** `SESSION_SECRET_PREVIOUS`, `FORWARD_AUTH_ALLOWED_PORTS`, `TRUSTED_CLIENT_IP_HEADER` and `INSTANCE_SYNC_TIMEOUT_MS` are optional. The updated `docker-compose.yml` passes them to the web container; if you maintain your own compose file, add them there. See [[Environment Variables Reference]].
@@ -240,7 +247,7 @@ Check these before upgrading to the release after v1.12.0. The [Upgrade Notes in
 - **WAF custom directives** that read files, run programs, switch the WAF off, cannot be parsed or reuse a rule id are no longer sent to Caddy; the web log lists them. See [[Feature Guide WAF]].
 - **Host placeholders are literal.** `{env.*}`, `{system.*}` and `{file.*}` in default responses, error pages, path-block bodies and redirect rule targets are sent as written; request placeholders such as `{http.request.uri}` still expand.
 - **Admin password.** On the first start, a stored admin password that differs from `ADMIN_PASSWORD` (and is not `admin` or a documented example) is kept, since it was probably changed in the UI, and a warning is logged. Change `ADMIN_PASSWORD` again and run `docker compose up -d` to force it.
-- **Sign-in usernames.** The login page signs in by username only. Accounts with a password whose stored username it cannot use (e.g. an email containing `+`) get a username derived from their email on startup, shown on their Profile page as **Sign-in username**; tell those users. See [[Feature Guide User Management]].
+- **Sign-in usernames.** The login page signs in by username only, ignoring case. Accounts whose stored username it cannot use (e.g. an email containing `+`, or a mixed-case username) are marked **no sign-in username** on the **Users** page. Since v1.13.1 CPM does not make one up from the email address: set one under **edit** → **Username**, or, when the account's own email address is a valid username, the user changes their password once after signing in another way (OAuth). Tell those users their username. See [[Feature Guide User Management#sign-in-usernames]].
 - **Database file permissions.** The database files lose their world permission bits on startup; a host backup job running as an unrelated user can no longer read them (see [[Rootless Docker Operation]]).
 
 ### Update with Rebuild
@@ -266,7 +273,9 @@ git checkout <previous-commit>
 docker compose up --build -d
 ```
 
-After rolling back from the release after v1.12.0 to v1.12.0 or earlier, that version cannot use the CA private keys the newer release encrypted, so issuing client certificates fails there. With instance sync, reset a downgraded slave's sync key pin on the master, or its syncs fail with *"Sync key request failed with HTTP 405"*.
+After rolling back from v1.13.0 or later to v1.12.0 or earlier, that version cannot use the CA private keys the newer release encrypted, so issuing client certificates fails there. With instance sync, reset a downgraded slave's sync key pin on the master, or its syncs fail with *"Sync key request failed with HTTP 405"*.
+
+Do not roll back to v1.13.0: it generates sign-in usernames from email addresses again on startup (see [Upgrading from v1.13.0](#upgrading-from-v1130)).
 
 ---
 
@@ -346,7 +355,7 @@ services:
       - "8443:443"   # HTTPS on port 8443
 ```
 
-If forward-auth protected sites are reached on these ports, list them in `.env` as `FORWARD_AUTH_ALLOWED_PORTS=8000,8443` and run `docker compose up -d` (since the release after v1.12.0); otherwise portal logins and forward-auth sessions on those ports are refused. If you change the web UI port, update `BASE_URL` to match.
+If forward-auth protected sites are reached on these ports, list them in `.env` as `FORWARD_AUTH_ALLOWED_PORTS=8000,8443` and run `docker compose up -d` (since v1.13.0); otherwise portal logins and forward-auth sessions on those ports are refused. If you change the web UI port, update `BASE_URL` to match.
 
 ### Custom Volume Paths
 

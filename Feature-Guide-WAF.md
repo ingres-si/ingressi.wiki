@@ -111,7 +111,7 @@ Search filters by host, client IP, URI, or rule message. Results are paginated s
 
 ### Credential redaction
 
-Since the release after v1.12.0, CPM replaces credentials with `[redacted]` before it stores an event:
+Since v1.13.0, CPM replaces credentials with `[redacted]` before it stores an event:
 
 - the values of these request and response headers: `Authorization`, `Proxy-Authorization`, `Cookie`, `Set-Cookie`, `X-API-Key`, `X-Auth-Token`, `X-CPM-Forward-Auth-Proof`, `X-Plex-Token`, `X-Emby-Token`, `X-Emby-Authorization`, `X-MediaBrowser-Token`, `Private-Token` and `X-Vault-Token`
 - cookie and credential-header values that a rule message echoes, such as the CRS's `Matched Data: … found within REQUEST_COOKIES:session: …`
@@ -244,7 +244,7 @@ in the host dialog) to add one of these rules: **Allow IP**, **Skip OWASP CRS
 for path**, **Skip OWASP CRS XSS rules** and **Block User-Agent**. They match
 the examples above, apart from their ids.
 
-Since the release after v1.12.0, every template is a rule CPM accepts. When a
+Since v1.13.0, every template is a rule CPM accepts. When a
 template's default `id:` is already in the field, it takes the next free one,
 so clicking a template twice does not repeat an id. In the host dialog the ids
 start at 9100, so a **Merge with global** host does not reuse the ids of the
@@ -297,7 +297,7 @@ SecRule REQUEST_HEADERS:User-Agent "@pmFromFile @owasp_crs/scanners-user-agents.
 
 ### Saving, and rules stored by older releases
 
-Since the release after v1.12.0, a save is rejected only for lines that the
+Since v1.13.0, a save is rejected only for lines that the
 save itself newly drops. This applies to proxy hosts (the host dialog,
 `POST /api/v1/proxy-hosts` and `PUT /api/v1/proxy-hosts/{id}`) and to the
 global settings (**WAF → Settings** and `PUT /api/v1/settings/waf`). The error
@@ -395,7 +395,7 @@ rules**.
 
 ### A custom rule has no effect after upgrading
 
-Since the release after v1.12.0, stored rules that CPM now drops stay in the
+Since v1.13.0, stored rules that CPM now drops stay in the
 settings but are left out of the generated config. Look for them in the web
 container log with `docker compose logs web | grep '\[waf\]'` (see
 [Saving, and rules stored by older releases](#saving-and-rules-stored-by-older-releases)),

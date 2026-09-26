@@ -43,7 +43,7 @@ The Forward Auth Portal turns CPM into an identity provider for your proxy hosts
 
 ### Host binding
 
-*(since the release after v1.12.0)*
+*(since v1.13.0)*
 
 Caddy chooses the proxy host from the raw `Host` header, while CPM resolves it from the forwarded host, and the two could differ. CPM now also requires the proxy host it resolves to be the one Caddy routed the request through; if they differ, verify and callback reject the request. The verify and callback subrequests carry the ID of the proxy host whose route issued them (`X-CPM-Proxy-Host-Id`, set by Caddy next to the forward-auth proof header).
 
@@ -51,7 +51,7 @@ The forwarded host must be plain DNS labels (letters, digits and `-`) or a brack
 
 ### Portal redirect
 
-*(since the release after v1.12.0)*
+*(since v1.13.0)*
 
 The protected URL is passed to the portal encoded, so `&`, `#`, `+` and `%` in its path or query string come back intact after login. The portal ignores `?rid=` when `?rd=` is present, so a `rid` hidden in the protected URL's own query string cannot replace the redirect target. A portal link that repeats `rd` or `rid` is refused with *"This sign-in link is invalid. Open the site you were trying to reach again."*
 
@@ -71,7 +71,7 @@ The host's Caddy config is regenerated with a `forward_auth` handler pointing to
 
 ## Non-Standard Ports
 
-*(since the release after v1.12.0)*
+*(since v1.13.0)*
 
 Protected sites are expected on the default ports 80 and 443. Caddy matches hosts without looking at the port, so CPM accepts a redirect target or session origin on any other port only when that port is listed in `FORWARD_AUTH_ALLOWED_PORTS`.
 
@@ -159,10 +159,12 @@ Key points:
 
 The forward auth login portal supports:
 
-- **Credentials** — a username and password. The portal looks the account up by the email `<username>@localhost`, so this works only for accounts with such an email, such as the primary admin created from `ADMIN_USERNAME`. The sign-in username used on `/login` (see [[Feature Guide User Management]]) is not accepted here. Other users sign in with OAuth, or sign in to the dashboard first; the portal then uses that session automatically.
+- **Credentials** — a username and password. The portal looks the account up by the email `<username>@localhost`, so this works only for accounts with such an email, such as the primary admin created from `ADMIN_USERNAME`. The sign-in username used on `/login` (see [[Feature Guide User Management#sign-in-usernames]]) is not accepted here. Other users sign in with OAuth, or sign in to the dashboard first; the portal then uses that session automatically.
 - **OAuth** — if OAuth is configured, users can sign in via the OAuth provider
 
 Both methods create a forward auth session independent of the dashboard session.
+
+*(since v1.13.1)* A name typed on the portal or on `/login` reaches one account only. CPM refuses a sign-in username that is another account's portal name (the `<name>` of its email `<name>@localhost`), and an email address `<name>@localhost` when another account signs in on `/login` with `<name>` or with that address. Names that already overlap are reported in the web container log on every start (see [[Troubleshooting#sign-in-username-warnings-on-startup]]).
 
 ---
 
@@ -171,15 +173,15 @@ Both methods create a forward auth session independent of the dashboard session.
 - Forward auth sessions are stored server-side with a session cookie.
 - Sessions are scoped to the protected host's domain.
 - Sessions are revoked when a user's status changes away from "active".
-- Changing or setting a user's password signs out all of their forward-auth sessions, and so does applying a changed `ADMIN_PASSWORD` to the primary admin (since the release after v1.12.0). See [[Feature Guide User Management]].
-- Deleting a user also deletes their forward-auth sessions and access grants (since the release after v1.12.0).
+- Changing or setting a user's password signs out all of their forward-auth sessions, and so does applying a changed `ADMIN_PASSWORD` to the primary admin (since v1.13.0). See [[Feature Guide User Management]].
+- Deleting a user also deletes their forward-auth sessions and access grants (since v1.13.0).
 - Portal logins are rate-limited with their own settings, separate from the dashboard login page. See [Portal Login Rate Limits](#portal-login-rate-limits).
 
 ---
 
 ## Portal Login Rate Limits
 
-*(since the release after v1.12.0)*
+*(since v1.13.0)*
 
 Credential logins on the portal are limited by `LOGIN_MAX_ATTEMPTS` (default `5`), `LOGIN_WINDOW_MS` (default `300000`, 5 minutes) and `LOGIN_BLOCK_MS` (default `900000`, 15 minutes). The dashboard login page uses Better Auth's own limit (`AUTH_RATE_LIMIT_*`) instead.
 
@@ -289,10 +291,10 @@ Each forward-auth mode deletes client-supplied copies of the identity headers it
 | Mode | Headers removed from incoming requests |
 |------|----------------------------------------|
 | Forward Auth Portal (CPM) | `X-CPM-User`, `X-CPM-Email`, `X-CPM-Groups`, `X-CPM-User-Id` |
-| Authentik Integration | The configured copy headers (since the release after v1.12.0; older releases did not strip them) |
+| Authentik Integration | The configured copy headers (since v1.13.0; older releases did not strip them) |
 | Generic Forward Auth | The configured copy headers |
 
-Since the release after v1.12.0:
+Since v1.13.0:
 
 - **Underscore spellings.** Each header is removed in every mix of `-` and `_` (`X-CPM-User`, `X_CPM_User`, `X_CPM-User`, …). Caddy treats `-` and `_` as different characters, but CGI/WSGI-style upstreams fold both into the same variable (`HTTP_X_CPM_USER`), so they could otherwise read a forged `X_CPM_User` as the real header.
 - **Client credentials are kept.** For Authentik and generic forward auth, `Authorization`, `Proxy-Authorization` and `Cookie` are never stripped before authentication, even when they are listed as copy headers. They carry the client's own credentials, which excluded paths, access-list basic auth and the auth server itself may need. On protected routes, a value the auth server returns still replaces them.

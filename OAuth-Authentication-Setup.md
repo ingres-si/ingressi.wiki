@@ -332,9 +332,11 @@ https://proxy.example.com/api/auth/callback/authentik
 
 A first-time OAuth/OIDC identity creates a CPM account only when `AUTH_ALLOW_OAUTH_REGISTRATION=true`. It is `false` by default and applies to UI-configured and environment-configured providers alike. With it off, only identities already linked to an account, or linked through [auto-linking](#account-linking), can sign in.
 
-*(since the release after v1.12.0)* With `AUTH_ALLOW_OAUTH_REGISTRATION=false`, an OAuth sign-in can no longer create an account even if the client explicitly asks for sign-up.
+*(since v1.13.0)* With `AUTH_ALLOW_OAUTH_REGISTRATION=false`, an OAuth sign-in can no longer create an account even if the client explicitly asks for sign-up.
 
 New OAuth accounts get the **user** role, unless `AUTH_ALLOW_OAUTH_ROLE_FROM_CLAIMS=true` lets the IdP's claims set it. See [[Feature Guide User Management]].
+
+*(since v1.13.1)* New OAuth accounts have no sign-in username for the login page until they set a password (see [Passwords for OAuth Users](#passwords-for-oauth-users)), whatever username the IdP's profile carries. A sign-up is refused when another account signs in with its email address as username (or, for a `@localhost` address, with the part before `@localhost`), so that one name never reaches two accounts.
 
 ---
 
@@ -355,7 +357,7 @@ Both paths are refused. On the Profile page the **Link {Provider}** button is di
 
 Users can unlink their OAuth account from **Profile → OAuth Connections → Unlink OAuth Account**. This removes all OAuth account links and leaves username/password sign-in.
 
-*(since the release after v1.12.0)* Unlinking requires a working username/password sign-in: a password and a sign-in username the login page accepts (see [[Feature Guide User Management]]). Otherwise the button is not shown, the Profile page explains what is missing, and the request fails with *"Cannot unlink OAuth: You must set a password first"*. Users who set a password on an older release must change it once before the button appears. The confirmation dialog shows the username to sign in with afterwards.
+*(since v1.13.0)* Unlinking requires a working username/password sign-in: a password and a sign-in username the login page accepts (see [[Feature Guide User Management]]). Otherwise the button is not shown, the Profile page explains what is missing, and the request fails with *"Cannot unlink OAuth: You must set a password first"*. Users who set a password on an older release must change it once before the button appears. The confirmation dialog shows the username to sign in with afterwards.
 
 Better Auth's own `/api/auth/unlink-account` endpoint is disabled; unlinking works only through the Profile page.
 
@@ -363,14 +365,14 @@ Better Auth's own `/api/auth/unlink-account` endpoint is disabled; unlinking wor
 
 ## Passwords for OAuth Users
 
-*(since the release after v1.12.0)*
+*(since v1.13.0)*
 
 An OAuth-only user can add a password from **Profile → Set Password** to sign in with credentials as well:
 
 - It only works within 10 minutes of signing in, because there is no current password to prove. Otherwise it fails with *"Please sign in again before setting a password."*: sign out, sign in again with OAuth, and set the password right away.
 - The password must meet the password policy (12+ characters, upper- and lowercase letters, a digit and a special character).
 - Setting it signs out the user's other dashboard sessions and all of their forward-auth sessions. API tokens are kept.
-- The user then signs in at `/login` with the **Sign-in username** shown on the Profile page, a username made from their email address.
+- *(since v1.13.1)* An account without a usable sign-in username gets its own email address as username when that address is 3–255 characters from `A-Z a-z 0-9 _ . @ -` and no other account signs in with it or has it as its email address. The user then signs in at `/login` with the **Sign-in username** shown on the Profile page. CPM no longer makes a username up from the email address: for any other address (e.g. one containing `+`), the Profile page says that an administrator has to set a sign-in username, which they do on the **Users** page (**edit** → **Username**).
 
 See [[Feature Guide User Management]] for the password policy and sign-in usernames.
 
@@ -529,7 +531,7 @@ See [Account Creation](#account-creation).
 
 1. Follow the hint on the Profile page
 2. Set a password, or change it once if it was set on an older release
-3. If no sign-in username could be made from the email address, ask an administrator to change the account's email
+3. If the Profile page says the account has no sign-in username the login page can use, ask an administrator to set one on the **Users** page (**edit** → **Username**); see [[Troubleshooting#no-sign-in-username-on-the-profile-page]]
 
 ---
 

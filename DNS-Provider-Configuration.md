@@ -313,7 +313,7 @@ Caddy will automatically request the wildcard certificate via DNS-01 using your 
 
 If you previously used the legacy Cloudflare-only settings (Settings → Cloudflare tab), your configuration is automatically migrated to the new multi-provider format. No manual action is required. The Cloudflare credentials appear as a provider entry in **Settings → DNS Providers**.
 
-The migration copies the API token as it was stored. Since the release after v1.12.0, a token left in plaintext by the migration, and the one in the legacy `cloudflare` setting itself, are encrypted on the next start (see [Credential Storage](#credential-storage)).
+The migration copies the API token as it was stored. Since v1.13.0, a token left in plaintext by the migration, and the one in the legacy `cloudflare` setting itself, are encrypted on the next start (see [Credential Storage](#credential-storage)).
 
 ---
 
@@ -321,7 +321,7 @@ The migration copies the API token as it was stored. Since the release after v1.
 
 Password-type credential fields (API tokens, secrets, passwords) are stored encrypted with AES-256-GCM, using a key derived from `SESSION_SECRET`. `GET /api/v1/settings/dns-provider` never returns them; it only lists which fields are set (`configuredFields`).
 
-Since the release after v1.12.0:
+Since v1.13.0:
 
 - Providers saved through the REST API (`PUT /api/v1/settings/dns-provider`) are stored encrypted, as the dashboard stores them. Older releases stored credentials saved this way in plaintext.
 - The legacy Cloudflare token is encrypted when it is saved (`PUT /api/v1/settings/cloudflare`).

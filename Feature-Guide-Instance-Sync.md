@@ -33,8 +33,8 @@ Use cases:
 ## How It Works
 
 1. Every time the master saves a configuration change (proxy host, certificate, access list, settings), it immediately pushes a full sync payload to each configured slave.
-2. Before each push, the master fetches the slave's sync public key with an authenticated `GET /api/instances/sync` and seals the secrets in the payload to that key (since the release after v1.12.0; see [Sealed Secrets](#sealed-secrets)).
-3. The slave receives the payload at `/api/instances/sync`, authenticates with a Bearer token, applies the configuration and replies `{"ok": true}`. Since the release after v1.12.0, the master counts a sync as successful only with that reply.
+2. Before each push, the master fetches the slave's sync public key with an authenticated `GET /api/instances/sync` and seals the secrets in the payload to that key (since v1.13.0; see [Sealed Secrets](#sealed-secrets)).
+3. The slave receives the payload at `/api/instances/sync`, authenticates with a Bearer token, applies the configuration and replies `{"ok": true}`. Since v1.13.0, the master counts a sync as successful only with that reply.
 4. Optionally, the master can also sync on a periodic interval as a fallback.
 
 **What is synced:**
@@ -49,7 +49,7 @@ Use cases:
 - OAuth linked identities
 - WAF events log
 - Audit log
-- CA private keys (since the release after v1.12.0). Slaves validate client certificates but cannot issue them; see [Limitations](#limitations).
+- CA private keys (since v1.13.0). Slaves validate client certificates but cannot issue them; see [Limitations](#limitations).
 - Sync key pins, which stay on the master
 
 ---
@@ -72,7 +72,7 @@ openssl rand -base64 32
 
 Tokens must be 32–512 characters long, without leading or trailing whitespace.
 
-The slave keeps its own `SESSION_SECRET`. Since the release after v1.12.0, the master and its slaves do not need to share one (see [Sealed Secrets](#sealed-secrets)). A slave still on v1.12.0 or earlier needs the master's secret; see [Upgrading from v1.12.0 or Earlier](#upgrading-from-v1120-or-earlier).
+The slave keeps its own `SESSION_SECRET`. Since v1.13.0, the master and its slaves do not need to share one (see [Sealed Secrets](#sealed-secrets)). A slave still on v1.12.0 or earlier needs the master's secret; see [Upgrading from v1.12.0 or Earlier](#upgrading-from-v1120-or-earlier).
 
 ### Step 2: Configure the master
 
@@ -118,7 +118,7 @@ INSTANCE_SLAVES='[
 
 ### Pinning the slave's key in the entry
 
-*(since the release after v1.12.0)*
+*(since v1.13.0)*
 
 An entry can also fix the slave's sync key with `syncPublicKey` (recommended) or `syncKeyId`:
 
@@ -130,7 +130,7 @@ See [Keys in INSTANCE_SLAVES](#keys-in-instance_slaves).
 
 ### Entry validation
 
-*(since the release after v1.12.0)*
+*(since v1.13.0)*
 
 `INSTANCE_SLAVES` URLs go through the same checks as slaves added in the UI: `http` or `https` only, no credentials, no query string and no fragment (`?` or `#`). An entry that fails a URL or sync key check is skipped with the warning `Skipping INSTANCE_SLAVES entry <index>: <reason>`. Entries without a `name`, a `url` or a valid token are skipped too.
 
@@ -163,7 +163,7 @@ services:
 | `INSTANCE_SLAVES` | JSON array of slave configs | — |
 | `INSTANCE_SYNC_INTERVAL` | Periodic sync interval in seconds (`0` = off) | `0` |
 | `INSTANCE_SYNC_ALLOW_HTTP` | Allow sync to HTTP slave URLs | `false` |
-| `INSTANCE_SYNC_TIMEOUT_MS` | Master only: time limit for one request to a slave, including the slave's apply. Clamped to `5000`–`300000`; `0` or empty means the default (since the release after v1.12.0) | `60000` (60 s) |
+| `INSTANCE_SYNC_TIMEOUT_MS` | Master only: time limit for one request to a slave, including the slave's apply. Clamped to `5000`–`300000`; `0` or empty means the default (since v1.13.0) | `60000` (60 s) |
 | `INSTANCE_SYNC_MAX_BYTES` | Max sync payload size in bytes | `10485760` (10 MB) |
 | `INSTANCE_SYNC_RATE_MAX` | Max sync requests per client address per window (slave). Key requests are counted separately, with the same limits | `60` |
 | `INSTANCE_SYNC_RATE_WINDOW_MS` | Rate limit window in milliseconds | `60000` |
@@ -181,13 +181,13 @@ On the master, open **Settings → Instance Sync** to add and manage slaves from
 For each slave you can:
 - Set a name and URL
 - Set a sync token
-- **Edit** its name, base URL or token (since the release after v1.12.0). Leave the token blank to keep the current one.
+- **Edit** its name, base URL or token (since v1.13.0). Leave the token blank to keep the current one.
 - **Disable** or **Enable** it
 - Open **Key pin** to see the pinned sync key, pin a key by hand, or reset the pin (see [Sync Key Pinning](#sync-key-pinning))
 - Trigger an immediate manual sync (**Sync now**)
 - View last sync status
 
-Base URLs are checked when a slave is added or edited (since the release after v1.12.0): `http` or `https` only, no credentials, no query string or fragment. HTTP URLs are accepted but only synced with `INSTANCE_SYNC_ALLOW_HTTP=true`.
+Base URLs are checked when a slave is added or edited (since v1.13.0): `http` or `https` only, no credentials, no query string or fragment. HTTP URLs are accepted but only synced with `INSTANCE_SYNC_ALLOW_HTTP=true`.
 
 Environment-variable-configured slaves appear in the UI as read-only, under **Environment-configured (INSTANCE_SLAVES)**. They have a **Key pin** button unless their entry sets `syncPublicKey` or `syncKeyId`.
 
@@ -197,7 +197,7 @@ Instances can also be managed through the REST API (admin only):
 
 - `GET /api/v1/instances` — List instances, each with its `syncKeyPin`
 - `POST /api/v1/instances` — Add an instance
-- `PUT /api/v1/instances/:id` — Update `name`, `baseUrl`, `apiToken` or `enabled`; fields left out are kept (since the release after v1.12.0)
+- `PUT /api/v1/instances/:id` — Update `name`, `baseUrl`, `apiToken` or `enabled`; fields left out are kept (since v1.13.0)
 - `DELETE /api/v1/instances/:id` — Remove an instance
 - `POST /api/v1/instances/sync` — Trigger a sync
 
@@ -218,13 +218,13 @@ Minimum interval: 30 seconds. Smaller positive values are raised to 30.
 
 Periodic sync is a supplement to push sync, not a replacement.
 
-Since the release after v1.12.0, periodic syncs never overlap. If the previous periodic sync is still running when the next one is due, for example because a slow slave is holding it up, that run is skipped and the master logs `Periodic sync skipped: the previous sync is still running`.
+Since v1.13.0, periodic syncs never overlap. If the previous periodic sync is still running when the next one is due, for example because a slow slave is holding it up, that run is skipped and the master logs `Periodic sync skipped: the previous sync is still running`.
 
 ---
 
 ## Sealed Secrets
 
-*(since the release after v1.12.0)*
+*(since v1.13.0)*
 
 Each slave derives an X25519 key pair from its own `SESSION_SECRET`. Before every sync, the master fetches the slave's public key and a single-use nonce with an authenticated `GET /api/instances/sync`, using the same Bearer token as the sync. It seals certificate private keys and the secrets inside synced settings (DNS provider credentials) to that key (X25519, HKDF-SHA256, AES-256-GCM). The slave opens every sealed value before writing anything and stores it encrypted with its own `SESSION_SECRET`.
 
@@ -251,7 +251,7 @@ A synced setting that the master itself cannot decrypt is sent as stored. The ma
 
 ## Sync Key Pinning
 
-*(since the release after v1.12.0)*
+*(since v1.13.0)*
 
 The master pins each slave's sync key the first time the slave presents one (trust on first use) and from then on seals only to that key. A first pin is logged as `Instance sync: pinned sync key <keyId> of slave "<name>" on first use` and audited as `instance_sync_key_pinned`.
 
@@ -353,13 +353,13 @@ A stored pin that the running release cannot read, such as one written by a newe
 - Set `INSTANCE_SYNC_ALLOW_HTTP=true` only for trusted internal networks (e.g., Docker bridge networks, private VPCs).
 - Tokens are stored encrypted in the master's database (AES-256-GCM, keyed from `SESSION_SECRET`).
 - When set via environment variable, the token cannot be changed from the UI (env var takes precedence).
-- Certificate private keys and DNS provider credentials are sealed to each slave's own key, and CA private keys never leave the master (since the release after v1.12.0). See [Sealed Secrets](#sealed-secrets).
-- Since the release after v1.12.0:
+- Certificate private keys and DNS provider credentials are sealed to each slave's own key, and CA private keys never leave the master (since v1.13.0). See [Sealed Secrets](#sealed-secrets).
+- Since v1.13.0:
   - The master does not follow redirects from a slave; a 3xx reply fails the sync, so the payload only reaches the configured URL.
   - Only a 2xx `{"ok": true}` reply counts as a successful sync.
   - Each request is bounded by `INSTANCE_SYNC_TIMEOUT_MS`.
   - Slave URLs must not contain credentials, a query string or a fragment.
-- The slave rate-limits `/api/instances/sync` per client address, which is the rightmost `X-Forwarded-For` entry. Since the release after v1.12.0, key requests are counted separately from syncs, `X-Real-IP` is no longer used, and `TRUSTED_CLIENT_IP_HEADER` can name a header to take the address from instead (see [[Environment Variables Reference#trusted_client_ip_header]]).
+- The slave rate-limits `/api/instances/sync` per client address, which is the rightmost `X-Forwarded-For` entry. Since v1.13.0, key requests are counted separately from syncs, `X-Real-IP` is no longer used, and `TRUSTED_CLIENT_IP_HEADER` can name a header to take the address from instead (see [[Environment Variables Reference#trusted_client_ip_header]]).
 
 ---
 
@@ -369,7 +369,7 @@ A stored pin that the running release cannot read, such as one written by a newe
 - **Session state** is not shared. A session on the master is not valid on a slave.
 - **Active-active** deployments are not supported. Only the master should write configuration.
 - **Rate limiting** is per-instance and in-memory.
-- **Client certificate issuance** happens on the master only (since the release after v1.12.0). Slaves enforce mTLS with the synced CA certificates but cannot issue client certificates. A slave promoted to master cannot issue certificates from the existing CAs, so back up the master's database together with its `SESSION_SECRET`. See [[Certificate Management]].
+- **Client certificate issuance** happens on the master only (since v1.13.0). Slaves enforce mTLS with the synced CA certificates but cannot issue client certificates. A slave promoted to master cannot issue certificates from the existing CAs, so back up the master's database together with its `SESSION_SECRET`. See [[Certificate Management]].
 - **One web process per slave URL.** Sync nonces live in the slave process's memory, so the key request and the sync must reach the same CPM web process.
 
 ---
@@ -396,7 +396,7 @@ Checks:
 
 ### Sync token mismatch
 
-The token in `INSTANCE_SLAVES` (or configured via UI on the master) must exactly match `INSTANCE_SYNC_TOKEN` on the slave. Since the release after v1.12.0, a wrong token shows as *"Sync key request failed with HTTP 401"*.
+The token in `INSTANCE_SLAVES` (or configured via UI on the master) must exactly match `INSTANCE_SYNC_TOKEN` on the slave. Since v1.13.0, a wrong token shows as *"Sync key request failed with HTTP 401"*.
 
 ### Sync errors on the master
 

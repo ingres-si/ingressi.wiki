@@ -51,9 +51,9 @@ SESSION_SECRET="<output of openssl rand -base64 32>"
 
 **Warning:** Values stored in the database (DNS provider credentials, OAuth client secrets and sign-in tokens, instance API tokens, the instance sync master token, imported certificate and CA private keys) are encrypted with a key derived from this secret. To change `SESSION_SECRET` without re-entering them, put the old value in [`SESSION_SECRET_PREVIOUS`](#session_secret_previous) when you change it; without it, those stored values can no longer be decrypted and have to be re-entered. See [[Security Configuration#secret-rotation]] and [[Troubleshooting#secret-decryption-issues]].
 
-**Upgrading from a placeholder** (since the release after v1.12.0, which rejects the old `.env.example` value): just set a new secret. Values stored under a placeholder are re-encrypted with the new secret on the next start, with nothing to re-enter.
+**Upgrading from a placeholder** (since v1.13.0, which rejects the old `.env.example` value): just set a new secret. Values stored under a placeholder are re-encrypted with the new secret on the next start, with nothing to re-enter.
 
-**Instance sync:** the master and each slave can use their own `SESSION_SECRET` (since the release after v1.12.0). A slave derives the sync key that synced secrets are sealed to from it, and the master pins that key, so rotate a slave's secret with `SESSION_SECRET_PREVIOUS` as described in [[Feature Guide Instance Sync#rotating-a-slaves-session_secret]]. A slave still on v1.12.0 or earlier needs its master's secret.
+**Instance sync:** the master and each slave can use their own `SESSION_SECRET` (since v1.13.0). A slave derives the sync key that synced secrets are sealed to from it, and the master pins that key, so rotate a slave's secret with `SESSION_SECRET_PREVIOUS` as described in [[Feature Guide Instance Sync#rotating-a-slaves-session_secret]]. A slave still on v1.12.0 or earlier needs its master's secret.
 
 Development mode uses a default value (which is obviously insecure).
 
@@ -61,7 +61,7 @@ Development mode uses a default value (which is obviously insecure).
 
 ### SESSION_SECRET_PREVIOUS
 
-**Description:** Earlier `SESSION_SECRET` values, comma-separated. They are only used to decrypt stored secrets after a rotation and, on an instance sync slave, to prove its new sync key to the master; nothing is ever encrypted with them. *(Since the release after v1.12.0.)*
+**Description:** Earlier `SESSION_SECRET` values, comma-separated. They are only used to decrypt stored secrets after a rotation and, on an instance sync slave, to prove its new sync key to the master; nothing is ever encrypted with them. *(Since v1.13.0.)*
 
 - Default: empty
 - Passed to the web container by `docker-compose.yml`
@@ -120,7 +120,7 @@ Production enforces:
 - At least 12 characters
 - Uppercase (A-Z), lowercase (a-z), numbers (0-9), and special characters (!@#$%^&*)
 - Can't be the default "admin"
-- Can't be an example password from the documentation, such as the value older `.env.example` files shipped with (since the release after v1.12.0)
+- Can't be an example password from the documentation, such as the value older `.env.example` files shipped with (since v1.13.0)
 
 Example:
 ```bash
@@ -129,18 +129,27 @@ ADMIN_PASSWORD="<choose-your-own: 12+ chars, upper, lower, digit, symbol>"
 
 The app checks this at startup and refuses to start if it doesn't meet requirements (`Admin credentials validation failed:` followed by the reasons, e.g. `ADMIN_PASSWORD is an example value from the documentation; choose your own password`). `.env.example` leaves it empty, and `docker compose` refuses to start while it is empty (`ERROR - ADMIN_PASSWORD is required`). The password is hashed with bcrypt before storing in the database.
 
-You can change it later from the profile page; since the release after v1.12.0 that change survives restarts (see below).
+You can change it later from the profile page; since v1.13.0 that change survives restarts (see below).
 
 ---
 
 ### How ADMIN_USERNAME and ADMIN_PASSWORD Are Applied
 
-*(Since the release after v1.12.0. Older releases re-applied both on every start, so a password changed in the UI reverted at the next restart.)*
+*(Since v1.13.0. Older releases re-applied both on every start, so a password changed in the UI reverted at the next restart.)*
 
 The environment credentials are applied when the primary admin account is created and whenever `ADMIN_USERNAME` or `ADMIN_PASSWORD` changes. CPM remembers the applied username and a bcrypt hash of the applied password to detect a change.
 
 - **Password changed in the UI:** kept across restarts. `ADMIN_PASSWORD` no longer signs in until you change it.
-- **Recovering a lost admin password:** set `ADMIN_PASSWORD` (or `ADMIN_USERNAME`) to a new value and recreate the web container with `docker compose up -d` (`docker compose restart` keeps the old values). This resets the primary admin's password, restores its admin role, re-activates it if it was disabled and, when the password changed, signs out all of its dashboard and forward-auth sessions.
+- **Recovering a lost admin password:** set `ADMIN_PASSWORD` (or `ADMIN_USERNAME`) to a new value and recreate the web container with `docker compose up -d` (`docker compose restart` keeps the old values). This resets the primary admin's password and its username to `ADMIN_USERNAME` (email `<ADMIN_USERNAME>@localhost`), restores its admin role, re-activates it if it was disabled and, when the password changed, signs out all of its dashboard and forward-auth sessions.
+- **`ADMIN_USERNAME` used by another account** *(since v1.13.1)*: a new `ADMIN_USERNAME` that another account already signs in with, or has as its email address (also as `<ADMIN_USERNAME>@localhost`), is not applied. Nothing changes on that start, and the log shows, after `Failed to initialize database:`:
+
+  ```
+  ADMIN_USERNAME "…" is not applied: another account already signs in with it or has it as its email address. Give that account a different username or email address on the Users page, or choose another ADMIN_USERNAME.
+  ```
+
+  Every start tries again until that account's username or email address changes or you choose another `ADMIN_USERNAME`.
+
+  This also applies when you change only `ADMIN_PASSWORD` after the primary admin's username or email was changed on the Users page: applying the environment credentials resets them to `ADMIN_USERNAME`, so if another account holds that name (or `<ADMIN_USERNAME>@localhost`) the password is not reset either and the same error is logged.
 - **First start after upgrading from v1.12.0 or earlier:** if the stored admin password is `ADMIN_PASSWORD`, `admin` or a documented example, `ADMIN_PASSWORD` is applied. Any other stored password was probably changed in the UI and is kept, with the warning:
 
   ```
@@ -271,7 +280,7 @@ DATABASE_URL="file:./data/caddy-proxy-manager.db"  # Relative path
 - Docker volume recommended for persistence
 - Format: `file:` prefix followed by path
 - Can use relative or absolute paths
-- When the database is opened, the database file and its `-journal`/`-wal`/`-shm` files lose their world permission bits; owner and group bits are left unchanged (since the release after v1.12.0). See [[Rootless Docker Operation]].
+- When the database is opened, the database file and its `-journal`/`-wal`/`-shm` files lose their world permission bits; owner and group bits are left unchanged (since v1.13.0). See [[Rootless Docker Operation]].
 
 **Source:** `src/lib/db.ts`, `docker-compose.yml:34`, `drizzle.config.ts`
 
@@ -689,7 +698,7 @@ Variables for the built-in forward auth portal. See [[Feature Guide Forward Auth
 
 ### FORWARD_AUTH_ALLOWED_PORTS
 
-**Description:** Non-default external ports on which browsers reach forward-auth protected sites. *(Since the release after v1.12.0.)*
+**Description:** Non-default external ports on which browsers reach forward-auth protected sites. *(Since v1.13.0.)*
 
 | Property | Value |
 |----------|-------|
@@ -828,7 +837,7 @@ The following variables are used by the forward-auth portal login (`/api/forward
 | `LOGIN_WINDOW_MS` | Time window in milliseconds | `300000` (5 min) |
 | `LOGIN_BLOCK_MS` | Block duration in milliseconds | `900000` (15 min) |
 
-**Portal login limits** (since the release after v1.12.0):
+**Portal login limits** (since v1.13.0):
 - `LOGIN_MAX_ATTEMPTS` failures from one client, or from one client against one account, within `LOGIN_WINDOW_MS` block that client (for that account) for `LOGIN_BLOCK_MS`. IPv6 clients are counted per /64 prefix.
 - Failures against one account from all clients combined are counted over one hour (or `LOGIN_WINDOW_MS` if longer). Reaching the ceiling, `LOGIN_MAX_ATTEMPTS` × (⌈window ÷ min(`LOGIN_WINDOW_MS`, `LOGIN_BLOCK_MS`)⌉ + 1) and at least 10 × `LOGIN_MAX_ATTEMPTS` (65 with the defaults), blocks the account for `LOGIN_BLOCK_MS`. A successful login clears the client's own counters but not this one.
 - Attempts still being checked count towards every limit; blocked or extra concurrent attempts get HTTP 429 *"Too many login attempts. Please try again later."*
@@ -840,7 +849,7 @@ See [[Feature Guide Forward Auth#portal-login-rate-limits]] for details.
 
 ### TRUSTED_CLIENT_IP_HEADER
 
-**Description:** Request header holding the real client IP for the per-IP rate limits of the forward-auth portal login and the instance sync endpoint. *(Since the release after v1.12.0.)*
+**Description:** Request header holding the real client IP for the per-IP rate limits of the forward-auth portal login and the instance sync endpoint. *(Since v1.13.0.)*
 
 | Property | Value |
 |----------|-------|
@@ -989,7 +998,7 @@ INSTANCE_SLAVES='[{"name":"replica","url":"https://replica.example.com","token":
 ```
 
 **Validation:** Must be valid JSON array of objects with `name`, `url`, and `token` fields, plus the optional `syncPublicKey` or `syncKeyId`. Invalid entries are skipped:
-- A `url` must pass the same checks as instances added in the UI: `http(s)` only, no credentials, query string or fragment. Otherwise the master logs `Skipping INSTANCE_SLAVES entry <index>: <reason>`, e.g. `Base URL must not contain a query string or fragment` (since the release after v1.12.0)
+- A `url` must pass the same checks as instances added in the UI: `http(s)` only, no credentials, query string or fragment. Otherwise the master logs `Skipping INSTANCE_SLAVES entry <index>: <reason>`, e.g. `Base URL must not contain a query string or fragment` (since v1.13.0)
 - `syncKeyId` must be 16 lowercase hex characters and `syncPublicKey` base64 of 32 bytes; when both are set they must match. Otherwise the entry is skipped with `Skipping INSTANCE_SLAVES entry <index>: syncKeyId must be a sync key id (16 lowercase hex characters)`, `… syncPublicKey must be a sync public key (base64 of 32 bytes)` or `… syncKeyId is not the key id of syncPublicKey`
 
 **Related Variables:** INSTANCE_MODE, INSTANCE_SYNC_INTERVAL, INSTANCE_SYNC_TIMEOUT_MS
@@ -997,7 +1006,7 @@ INSTANCE_SLAVES='[{"name":"replica","url":"https://replica.example.com","token":
 **Notes:**
 - Only used when INSTANCE_MODE=master
 - Each object requires: `name` (display name), `url` (slave base URL), `token` (sync token matching slave's INSTANCE_SYNC_TOKEN)
-- Optional key pin (since the release after v1.12.0): `syncPublicKey` (the slave's full sync public key, compared byte for byte; recommended) or `syncKeyId` (its 16-hex-character key id, a 64-bit fingerprint). With either, the master syncs only to that key, with no first-use pin and no automatic re-pin, so update the entry after rotating the slave's `SESSION_SECRET`. Another key fails the sync with *"Slave sync key does not match the key configured in INSTANCE_SLAVES"*. Without them, the master pins the slave's key on first use. See [[Feature Guide Instance Sync#sync-key-pinning]]
+- Optional key pin (since v1.13.0): `syncPublicKey` (the slave's full sync public key, compared byte for byte; recommended) or `syncKeyId` (its 16-hex-character key id, a 64-bit fingerprint). With either, the master syncs only to that key, with no first-use pin and no automatic re-pin, so update the entry after rotating the slave's `SESSION_SECRET`. Another key fails the sync with *"Slave sync key does not match the key configured in INSTANCE_SLAVES"*. Without them, the master pins the slave's key on first use. See [[Feature Guide Instance Sync#sync-key-pinning]]
 - Environment-configured slaves are synced alongside UI-configured slaves
 - Sync results for env-configured slaves are logged to console (not stored in database)
 
@@ -1087,7 +1096,7 @@ INSTANCE_SYNC_ALLOW_HTTP=false
 
 ### INSTANCE_SYNC_TIMEOUT_MS
 
-**Description:** Time limit for one sync request from the master to a slave, covering the upload and the slave's apply, including its Caddy reload. *(Since the release after v1.12.0.)*
+**Description:** Time limit for one sync request from the master to a slave, covering the upload and the slave's apply, including its Caddy reload. *(Since v1.13.0.)*
 
 | Property | Value |
 |----------|-------|
@@ -1154,7 +1163,7 @@ INSTANCE_SYNC_MAX_BYTES=5242880
 
 ### INSTANCE_SYNC_RATE_MAX
 
-**Description:** Slave only: requests per client address and window to `/api/instances/sync`, counted separately for syncs (`POST`) and key requests (`GET`). The client address comes from [`TRUSTED_CLIENT_IP_HEADER`](#trusted_client_ip_header) or the rightmost `X-Forwarded-For` entry. *(Separate counting and the client address source are new since the release after v1.12.0.)*
+**Description:** Slave only: requests per client address and window to `/api/instances/sync`, counted separately for syncs (`POST`) and key requests (`GET`). The client address comes from [`TRUSTED_CLIENT_IP_HEADER`](#trusted_client_ip_header) or the rightmost `X-Forwarded-For` entry. *(Separate counting and the client address source are new since v1.13.0.)*
 
 | Property | Value |
 |----------|-------|
@@ -1286,9 +1295,9 @@ services:
 - All slaves must use the same sync token if they're managed by the same master (or different tokens if configured individually)
 - The master can be configured with slaves via `INSTANCE_SLAVES` env var or via the UI
 - Synced data includes: proxy hosts, certificates, access lists, and settings
-- CA certificates are synced without their private keys, so slaves validate client certificates but cannot issue them (since the release after v1.12.0)
+- CA certificates are synced without their private keys, so slaves validate client certificates but cannot issue them (since v1.13.0)
 - User accounts are NOT synced between instances
-- Each instance can have its own `SESSION_SECRET`: the master seals synced secrets to each slave's sync key (since the release after v1.12.0). See [[Feature Guide Instance Sync#sealed-secrets]]
+- Each instance can have its own `SESSION_SECRET`: the master seals synced secrets to each slave's sync key (since v1.13.0). See [[Feature Guide Instance Sync#sealed-secrets]]
 - Push-based sync happens automatically on every config change; periodic sync is a safety net
 - **Security:** Use HTTPS URLs in production. HTTP is only safe within trusted networks (internal Docker networks, private VPCs)
 
@@ -1586,7 +1595,7 @@ NODE_ENV=development
 - Affects admin credential validation
 - Development mode allows admin/admin credentials
 - Production mode enforces strict password requirements
-- Any runtime value other than `development` (e.g. `staging`) gets the production checks too (since the release after v1.12.0)
+- Any runtime value other than `development` (e.g. `staging`) gets the production checks too (since v1.13.0)
 
 **Source:** `src/lib/config.ts:12-17`, `docker-compose.yml:19`, `docker/web/Dockerfile`
 

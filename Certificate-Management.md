@@ -135,7 +135,7 @@ Expand a CA row to see its active client certificates, and click **Manage** to l
 
 ### CA private keys
 
-*(since the release after v1.12.0)*
+*(since v1.13.0)*
 
 CA private keys are encrypted at rest (AES-256-GCM, keyed from `SESSION_SECRET`), like imported certificate keys. Keys stored in plaintext by older releases are encrypted on the next start, which logs `Encrypted N legacy CA private key(s)`.
 
@@ -186,7 +186,7 @@ echo | openssl s_client -connect your-domain.com:443 2>/dev/null | openssl x509 
 
 ### Private key storage
 
-Imported certificate private keys and CA private keys are stored in SQLite, encrypted at rest with AES-256-GCM, using a key derived from `SESSION_SECRET` (CA private keys since the release after v1.12.0). Anyone who has both the database and `SESSION_SECRET` can decrypt them.
+Imported certificate private keys and CA private keys are stored in SQLite, encrypted at rest with AES-256-GCM, using a key derived from `SESSION_SECRET` (CA private keys since v1.13.0). Anyone who has both the database and `SESSION_SECRET` can decrypt them.
 
 After rotating `SESSION_SECRET`, keep the old value in `SESSION_SECRET_PREVIOUS` at least until the next successful start, so the stored keys are re-encrypted with the new secret (see [[Security Configuration#secret-rotation]]).
 
