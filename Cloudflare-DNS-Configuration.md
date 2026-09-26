@@ -284,7 +284,7 @@ Create separate proxy host with `example.com`
 
 ### Token Storage in CPM
 
-CPM stores the API token encrypted with a key derived from `SESSION_SECRET`, like the other DNS provider secrets. Since v1.13.0 this also covers the legacy `cloudflare` setting: the token is encrypted when saved (including through `PUT /api/v1/settings/cloudflare`), and a token stored in plaintext by an older release, or copied in plaintext into **Settings → DNS Providers** by the legacy migration, is encrypted on the next start. See [[DNS Provider Configuration#credential-storage]].
+CPM stores the API token encrypted with a key derived from `SESSION_SECRET`, like the other DNS provider secrets. Since v1.13.1 this also covers the legacy `cloudflare` setting: the token is encrypted when saved (including through `PUT /api/v1/settings/cloudflare`), and a token stored in plaintext by an older release, or copied in plaintext into **Settings → DNS Providers** by the legacy migration, is encrypted on the next start. See [[DNS Provider Configuration#credential-storage]].
 
 ---
 

@@ -71,7 +71,7 @@ Unrecognised user agents are shown as their first 32 characters.
 
 ### Chart labels
 
-User-agent and protocol labels come from request data that any client can set. Since v1.13.0, characters other than letters, digits, spaces and `. _ - / ( ) + : ; , @ [ ] =` are shown as `?` in these charts' labels, legends and tooltips, so a crafted `User-Agent` cannot inject HTML into the page.
+User-agent and protocol labels come from request data that any client can set. Since v1.13.1, characters other than letters, digits, spaces and `. _ - / ( ) + : ; , @ [ ] =` are shown as `?` in these charts' labels, legends and tooltips, so a crafted `User-Agent` cannot inject HTML into the page.
 
 ---
 
@@ -120,7 +120,7 @@ Analytics uses a dedicated ClickHouse container for storage. The log parser read
 
 ClickHouse is **optional** and controlled via the `clickhouse` Docker Compose profile. It is **enabled by default** in `.env.example`.
 
-Since v1.13.0, `.env.example` leaves `CLICKHOUSE_PASSWORD` empty, and `docker compose up` stops with `ERROR - CLICKHOUSE_PASSWORD is required` until you set it (or remove `clickhouse` from `COMPOSE_PROFILES`).
+Since v1.13.1, `.env.example` leaves `CLICKHOUSE_PASSWORD` empty, and `docker compose up` stops with `ERROR - CLICKHOUSE_PASSWORD is required` until you set it (or remove `clickhouse` from `COMPOSE_PROFILES`).
 
 ### To enable analytics
 

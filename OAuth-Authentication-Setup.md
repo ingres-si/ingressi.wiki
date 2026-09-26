@@ -332,7 +332,7 @@ https://proxy.example.com/api/auth/callback/authentik
 
 A first-time OAuth/OIDC identity creates a CPM account only when `AUTH_ALLOW_OAUTH_REGISTRATION=true`. It is `false` by default and applies to UI-configured and environment-configured providers alike. With it off, only identities already linked to an account, or linked through [auto-linking](#account-linking), can sign in.
 
-*(since v1.13.0)* With `AUTH_ALLOW_OAUTH_REGISTRATION=false`, an OAuth sign-in can no longer create an account even if the client explicitly asks for sign-up.
+*(since v1.13.1)* With `AUTH_ALLOW_OAUTH_REGISTRATION=false`, an OAuth sign-in can no longer create an account even if the client explicitly asks for sign-up.
 
 New OAuth accounts get the **user** role, unless `AUTH_ALLOW_OAUTH_ROLE_FROM_CLAIMS=true` lets the IdP's claims set it. See [[Feature Guide User Management]].
 
@@ -357,7 +357,7 @@ Both paths are refused. On the Profile page the **Link {Provider}** button is di
 
 Users can unlink their OAuth account from **Profile → OAuth Connections → Unlink OAuth Account**. This removes all OAuth account links and leaves username/password sign-in.
 
-*(since v1.13.0)* Unlinking requires a working username/password sign-in: a password and a sign-in username the login page accepts (see [[Feature Guide User Management]]). Otherwise the button is not shown, the Profile page explains what is missing, and the request fails with *"Cannot unlink OAuth: You must set a password first"*. Users who set a password on an older release must change it once before the button appears. The confirmation dialog shows the username to sign in with afterwards.
+*(since v1.13.1)* Unlinking requires a working username/password sign-in: a password and a sign-in username the login page accepts (see [[Feature Guide User Management]]). Otherwise the button is not shown, the Profile page explains what is missing, and the request fails with *"Cannot unlink OAuth: You must set a password first"*. Users who set a password on an older release must change it once before the button appears. The confirmation dialog shows the username to sign in with afterwards.
 
 Better Auth's own `/api/auth/unlink-account` endpoint is disabled; unlinking works only through the Profile page.
 
@@ -365,7 +365,7 @@ Better Auth's own `/api/auth/unlink-account` endpoint is disabled; unlinking wor
 
 ## Passwords for OAuth Users
 
-*(since v1.13.0)*
+*(since v1.13.1)*
 
 An OAuth-only user can add a password from **Profile → Set Password** to sign in with credentials as well:
 

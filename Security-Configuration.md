@@ -37,7 +37,7 @@ The app refuses to start in production if you haven't set strong credentials. No
    - Cannot be default "admin"
    - Cannot be an example password from the README or `.env.example`
 
-`.env.example` leaves `SESSION_SECRET`, `ADMIN_PASSWORD` and `CLICKHOUSE_PASSWORD` empty, so `docker compose` refuses to start until you fill them in. *(The example-value checks and the empty `.env.example` values are new in v1.13.0.)*
+`.env.example` leaves `SESSION_SECRET`, `ADMIN_PASSWORD` and `CLICKHOUSE_PASSWORD` empty, so `docker compose` refuses to start until you fill them in. *(The example-value checks and the empty `.env.example` values are new in v1.13.1.)*
 
 ### Quick Production Setup
 
@@ -77,11 +77,11 @@ Validation occurs:
 - When an admin creates a user (**Users** page and `POST /api/v1/users`)
 - On Better Auth self-registration (`AUTH_ALLOW_SELF_REGISTRATION=true`) and password reset
 
-*(Before v1.13.0, the policy applied only to `ADMIN_PASSWORD` and password changes.)* A password that fails the policy is rejected with a message such as *"Password must be at least 12 characters long, must include at least one number"*.
+*(Before v1.13.1, the policy applied only to `ADMIN_PASSWORD` and password changes.)* A password that fails the policy is rejected with a message such as *"Password must be at least 12 characters long, must include at least one number"*.
 
 ### Password Changes and Sessions
 
-*(Since v1.13.0.)*
+*(Since v1.13.1.)*
 
 - Changing or setting a password signs out the user's other dashboard sessions and all of their forward-auth sessions; the current session stays. API tokens are kept, so revoke them under **Profile → API Tokens** if needed.
 - An OAuth-only account can add a first password only within 10 minutes of signing in; otherwise the request is refused with *"Please sign in again before setting a password."*
@@ -153,7 +153,7 @@ python3 -c "import os; import base64; print(base64.b64encode(os.urandom(32)).dec
 - Employee offboarding
 - Compliance requirements
 
-**How to rotate** (since v1.13.0):
+**How to rotate** (since v1.13.1):
 1. Generate new secret
 2. In `.env`, set `SESSION_SECRET` to the new value and `SESSION_SECRET_PREVIOUS` to the old one (comma-separated if there are several)
 3. Recreate the web container: `docker compose up -d` (`docker compose restart` does not re-read `.env`)
@@ -203,7 +203,7 @@ See [[Environment Variables Reference#rate-limiting]] for details.
 
 ### Forward Auth Portal Login
 
-*(Since v1.13.0.)* Portal logins (`/portal`) are limited with `LOGIN_MAX_ATTEMPTS`, `LOGIN_WINDOW_MS` and `LOGIN_BLOCK_MS`, per client, per client and account, and with an hourly ceiling per account from all clients combined (65 failures with the defaults). Unknown and disabled accounts get the same `401` as a wrong password. The stock `docker-compose.yml` does not pass the `LOGIN_*` variables through, so add them to the `web` service's `environment:` to change them. See [[Feature Guide Forward Auth#portal-login-rate-limits]].
+*(Since v1.13.1.)* Portal logins (`/portal`) are limited with `LOGIN_MAX_ATTEMPTS`, `LOGIN_WINDOW_MS` and `LOGIN_BLOCK_MS`, per client, per client and account, and with an hourly ceiling per account from all clients combined (65 failures with the defaults). Unknown and disabled accounts get the same `401` as a wrong password. The stock `docker-compose.yml` does not pass the `LOGIN_*` variables through, so add them to the `web` service's `environment:` to change them. See [[Feature Guide Forward Auth#portal-login-rate-limits]].
 
 The client address is the rightmost `X-Forwarded-For` entry, which is the real client when browsers connect to Caddy directly. A client-sent `X-Real-IP` is no longer trusted. Behind a CDN, set `TRUSTED_CLIENT_IP_HEADER` (e.g. `cf-connecting-ip`), but only if the origin accepts connections from the CDN alone; otherwise clients can forge the header. The same client address is used for the rate limit of the instance sync endpoint on slaves.
 
@@ -266,7 +266,7 @@ chmod 600 .env
 chown root:root .env  # If running as root
 ```
 
-**Database files:** the SQLite database holds password hashes, session tokens and encrypted secrets. Since v1.13.0, the web container removes the world permission bits from the database and its `-journal`/`-wal`/`-shm` files whenever it opens the database. Owner and group bits are unchanged, so a backup job in the files' group keeps working; one running as an unrelated user can no longer read them. See [[Rootless Docker Operation]].
+**Database files:** the SQLite database holds password hashes, session tokens and encrypted secrets. Since v1.13.1, the web container removes the world permission bits from the database and its `-journal`/`-wal`/`-shm` files whenever it opens the database. Owner and group bits are unchanged, so a backup job in the files' group keeps working; one running as an unrelated user can no longer read them. See [[Rootless Docker Operation]].
 
 ### Container Isolation
 
@@ -310,7 +310,7 @@ Benefits:
 
 ### Firewall Configuration
 
-Docker-published ports bypass ufw and other host `INPUT` rules, so `ufw allow`/`ufw deny` rules for port 3000 have no effect. Since v1.13.0 this matters for more than the UI itself: clients that reach port 3000 directly control `X-Forwarded-For`, which the per-client login limits use.
+Docker-published ports bypass ufw and other host `INPUT` rules, so `ufw allow`/`ufw deny` rules for port 3000 have no effect. Since v1.13.1 this matters for more than the UI itself: clients that reach port 3000 directly control `X-Forwarded-For`, which the per-client login limits use.
 
 **Recommended: publish port 3000 on loopback only** and reach the UI through Caddy (see [Reverse Proxy for Web UI](#reverse-proxy-for-web-ui)). In `docker-compose.yml`, change the `web` service's `ports:` from `"3000:3000"` to:
 ```yaml
@@ -341,7 +341,7 @@ These rules are not persistent; save them with your distribution's iptables pers
 
 Every page and API route the web container serves (static assets aside) gets a nonce-based Content Security Policy plus `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin` and a restrictive `Permissions-Policy`. The policy allows scripts only from the same origin or carrying the per-request nonce, and includes `frame-ancestors 'none'`, `base-uri 'none'`, `object-src 'none'` and `form-action 'self'`.
 
-*(Since v1.13.0.)* Public routes (`/login`, `/portal`, `/api/auth/*`, `/api/forward-auth/*`, `/api/v1/*`, `/api/health` and `/api/instances/sync`) get the full policy too; they previously only sent the framing protections. A client-supplied `Content-Security-Policy` request header is overwritten, and after a password login the dashboard loads as a new document with its own policy and nonce.
+*(Since v1.13.1.)* Public routes (`/login`, `/portal`, `/api/auth/*`, `/api/forward-auth/*`, `/api/v1/*`, `/api/health` and `/api/instances/sync`) get the full policy too; they previously only sent the framing protections. A client-supplied `Content-Security-Policy` request header is overwritten, and after a password login the dashboard loads as a new document with its own policy and nonce.
 
 If you put another reverse proxy in front of the web UI, don't strip or replace these headers.
 
@@ -351,7 +351,7 @@ If you put another reverse proxy in front of the web UI, don't strip or replace 
 
 ### Private Key Storage
 
-Imported certificate private keys and CA private keys (the built-in CA used for mTLS client certificates) are stored **encrypted** in the SQLite database with AES-256-GCM, using a key derived from `SESSION_SECRET`. Keys stored in plaintext by older versions are encrypted on startup (CA private keys since v1.13.0). Imported keys are write-only in ordinary API responses and browser payloads.
+Imported certificate private keys and CA private keys (the built-in CA used for mTLS client certificates) are stored **encrypted** in the SQLite database with AES-256-GCM, using a key derived from `SESSION_SECRET`. Keys stored in plaintext by older versions are encrypted on startup (CA private keys since v1.13.1). Imported keys are write-only in ordinary API responses and browser payloads.
 
 **Implications:**
 - A copy of the database alone does not reveal the keys, but the database together with `SESSION_SECRET` does
@@ -404,7 +404,7 @@ See [[Environment Variables Reference]] for the full list of `INSTANCE_*` variab
 
 ### Sync Security
 
-*(Since v1.13.0.)*
+*(Since v1.13.1.)*
 
 - **Sealed secrets:** before each sync the master fetches the slave's sync public key (`GET /api/instances/sync`, same bearer token) and seals certificate private keys and DNS provider credentials to it. The slave stores them encrypted with its own `SESSION_SECRET`, so master and slaves no longer need to share a secret. The rest of the configuration is not sealed, so HTTPS is still required.
 - **Key pinning:** the master pins each slave's sync key on first use and refuses to sync to a different one (*"Slave sync key changed; verify the slave, then pin its new key or reset its key pin"*). To avoid trusting the first key, pin it in advance with `syncPublicKey` in `INSTANCE_SLAVES` or from **Settings → Instance Sync** on the master.

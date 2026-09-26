@@ -53,9 +53,9 @@ Features:
 - **Inline editing** — Edit role, status, display name, email, and sign-in username (since v1.13.1) without leaving the page
 - **Status management** — Disable or re-enable accounts
 - **Deletion** — Permanently remove user accounts
-- **Sign-in usernames** — A user's sign-in username is shown next to their email when the two differ (since v1.13.0), and **no sign-in username** marks an account that has no username the login page can use (since v1.13.1; see [Sign-in Usernames](#sign-in-usernames))
+- **Sign-in usernames** — A user's sign-in username is shown next to their email when the two differ (since v1.13.1), and **no sign-in username** marks an account that has no username the login page can use (since v1.13.1; see [Sign-in Usernames](#sign-in-usernames))
 
-Errors such as a rejected password or a duplicate email (*"A user with this email already exists"*) are shown on the page, and the form keeps what was entered (since v1.13.0).
+Errors such as a rejected password or a duplicate email (*"A user with this email already exists"*) are shown on the page, and the form keeps what was entered (since v1.13.1).
 
 ---
 
@@ -92,7 +92,7 @@ Name, email and username are saved together: when one of them is refused, none o
 2. Confirm the deletion.
 3. The user is permanently removed.
 
-*(since v1.13.0)* Deleting a user (**Users** page or `DELETE /api/v1/users/:id`) also deletes their sessions, the API tokens they created, their sign-in methods (password and OAuth accounts) and pending OAuth links, their forward-auth sessions and access grants, and their group memberships. Proxy hosts, L4 hosts, certificates, CAs, client certificates, access lists, mTLS roles and rules, and groups they owned or created are kept without an owner, and their audit log entries are kept without a user.
+*(since v1.13.1)* Deleting a user (**Users** page or `DELETE /api/v1/users/:id`) also deletes their sessions, the API tokens they created, their sign-in methods (password and OAuth accounts) and pending OAuth links, their forward-auth sessions and access grants, and their group memberships. Proxy hosts, L4 hosts, certificates, CAs, client certificates, access lists, mTLS roles and rules, and groups they owned or created are kept without an owner, and their audit log entries are kept without a user.
 
 Older releases deleted only the user row. On startup, CPM removes the rows those deletions left behind, logged as `Cleared rows left by deleted user id(s) <ids>`, so a new account that gets a deleted user's id (the primary admin is always id 1) does not inherit their API tokens, sessions or OAuth links. Nothing needs to be done.
 
@@ -105,7 +105,7 @@ Older releases deleted only the user row. On startup, CPM removes the rows those
 
 ## Passwords
 
-*(since v1.13.0)*
+*(since v1.13.1)*
 
 ### Password policy
 
@@ -197,7 +197,7 @@ See [[Troubleshooting#sign-in-username-warnings-on-startup]].
 
 ### Upgrading from v1.13.0
 
-v1.13.0 generated sign-in usernames from email addresses, rewriting characters it could not use (`alice+cpm@example.com` → `alice-cpm@example.com`) and adding `-2`, `-3`, … before the `@` on a collision. It did this when an account was created or its password or profile changed, and on every start for each account with a password whose stored username the login page could not use. Such a username can be somebody else's email address. v1.13.1 removes this and keeps stored usernames as they are, including those v1.13.0 generated.
+The withdrawn v1.13.0 release generated sign-in usernames from email addresses, rewriting characters it could not use (`alice+cpm@example.com` → `alice-cpm@example.com`) and adding `-2`, `-3`, … before the `@` on a collision. It did this when an account was created or its password or profile changed, and on every start for each account with a password whose stored username the login page could not use. Such a username can be somebody else's email address. v1.13.1 removes this and keeps stored usernames as they are, including those v1.13.0 generated.
 
 1. Before upgrading, save the v1.13.0 web container log lines `Gave user <id> the sign-in username <username>` (`docker compose logs web | grep "Gave user"`); recreating the container usually discards its log.
 2. Review those accounts' usernames on the **Users** page (**edit** → **Username**).
@@ -234,11 +234,11 @@ ADMIN_USERNAME=admin
 ADMIN_PASSWORD=<choose-your-own: 12+ chars, upper, lower, digit, symbol>
 ```
 
-`ADMIN_USERNAME` should be 3–255 characters from `A-Z a-z 0-9 _ . @ -`; the login page refuses other usernames and ignores case. In production, the web container refuses to start when `ADMIN_PASSWORD` is `admin`, does not meet the password policy, or is an example password from the documentation or an earlier `.env.example` (*"ADMIN_PASSWORD is an example value from the documentation; choose your own password"*, since v1.13.0).
+`ADMIN_USERNAME` should be 3–255 characters from `A-Z a-z 0-9 _ . @ -`; the login page refuses other usernames and ignores case. In production, the web container refuses to start when `ADMIN_PASSWORD` is `admin`, does not meet the password policy, or is an example password from the documentation or an earlier `.env.example` (*"ADMIN_PASSWORD is an example value from the documentation; choose your own password"*, since v1.13.1).
 
 ### Changing and recovering the admin password
 
-*(since v1.13.0)*
+*(since v1.13.1)*
 
 The environment credentials are applied when the admin account is created and whenever `ADMIN_USERNAME` or `ADMIN_PASSWORD` change, no longer on every start. A password changed in the UI is therefore kept across restarts.
 
@@ -263,12 +263,12 @@ This also applies when you change only `ADMIN_PASSWORD` after the primary admin'
 ## OAuth Users
 
 When OAuth is enabled:
-- New OAuth identities create users only when `AUTH_ALLOW_OAUTH_REGISTRATION=true`; it is disabled by default. Since v1.13.0, this also holds when the sign-in request asks for sign-up.
+- New OAuth identities create users only when `AUTH_ALLOW_OAUTH_REGISTRATION=true`; it is disabled by default. Since v1.13.1, this also holds when the sign-in request asks for sign-up.
 - OAuth-created users receive the **user** role, unless `AUTH_ALLOW_OAUTH_ROLE_FROM_CLAIMS=true` lets the IdP's claims set it.
 - Admins can promote OAuth users to any role from the Users page.
 - OAuth-created users have no sign-in username until they set a password (since v1.13.1).
 - OAuth users can also set a password from their Profile page for credential-based login. This requires a recent sign-in and gives them their email address as sign-in username when it qualifies; otherwise an administrator sets one (see [First password for an OAuth-only account](#first-password-for-an-oauth-only-account)).
-- Unlinking OAuth from the Profile page requires a working username/password sign-in (since v1.13.0). Users who set a password on an older release must change it once before the **Unlink OAuth Account** button appears.
+- Unlinking OAuth from the Profile page requires a working username/password sign-in (since v1.13.1). Users who set a password on an older release must change it once before the **Unlink OAuth Account** button appears.
 - Disabling an OAuth user prevents both OAuth and credential login.
 
 See [[OAuth Authentication Setup]] for account creation, linking and unlinking.
@@ -285,7 +285,7 @@ User management is available via the REST API (admin only, except that any user 
 - `PUT /api/v1/users/:id` — Update role, status, name, email, sign-in `username`
 - `DELETE /api/v1/users/:id` — Delete a user and the rows listed under [Delete a user](#delete-a-user)
 
-Responses never include the password hash. Since v1.13.0 they include the sign-in `username` (`null` when the account has none).
+Responses never include the password hash. Since v1.13.1 they include the sign-in `username` (`null` when the account has none).
 
 *(since v1.13.1)* `"username"` in `PUT` and `POST` sets the sign-in username under the rules in [Setting a username](#setting-a-username):
 
@@ -299,7 +299,7 @@ See the interactive API docs at `/api-docs` for full request/response schemas.
 
 ### Better Auth self-service endpoints
 
-*(since v1.13.0)*
+*(since v1.13.1)*
 
 Profile, password and account changes go through CPM's own routes (the Profile page and `/api/v1/`), which apply the password policy and write audit log entries. The Better Auth endpoints that would bypass them are disabled:
 

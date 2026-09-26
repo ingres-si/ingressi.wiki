@@ -57,7 +57,7 @@ When things don't work.
 
 **Error:** `docker compose up` stops before creating any container with a message ending in `ERROR - SESSION_SECRET is required`, `ERROR - ADMIN_PASSWORD is required` or `ERROR - CLICKHOUSE_PASSWORD is required`
 
-**Cause:** `.env.example` leaves `SESSION_SECRET`, `ADMIN_PASSWORD` and `CLICKHOUSE_PASSWORD` empty (since v1.13.0), and `docker-compose.yml` refuses to start while a required one is empty. `CLICKHOUSE_PASSWORD` is only required while the `clickhouse` profile is active.
+**Cause:** `.env.example` leaves `SESSION_SECRET`, `ADMIN_PASSWORD` and `CLICKHOUSE_PASSWORD` empty (since v1.13.1), and `docker-compose.yml` refuses to start while a required one is empty. `CLICKHOUSE_PASSWORD` is only required while the `clickhouse` profile is active.
 
 **Solution:** fill them in `.env`:
 ```bash
@@ -157,7 +157,7 @@ docker compose restart web
 
 **Error:** `SESSION_SECRET is using a known insecure placeholder value. …` or `Admin credentials validation failed:` with `ADMIN_PASSWORD is an example value from the documentation; choose your own password`
 
-**Cause:** Since v1.13.0, the web container refuses the placeholder secrets (including `your-secure-session-secret-here-min-32-chars` from older `.env.example` files) and the example admin passwords from earlier READMEs and `.env.example` files.
+**Cause:** Since v1.13.1, the web container refuses the placeholder secrets (including `your-secure-session-secret-here-min-32-chars` from older `.env.example` files) and the example admin passwords from earlier READMEs and `.env.example` files.
 
 **Solution:**
 
@@ -187,7 +187,7 @@ Ensure password meets ALL requirements:
 ADMIN_PASSWORD="<choose-your-own: 12+ chars, upper, lower, digit, symbol>"
 ```
 
-Since v1.13.0 the same policy also applies to users created by an admin and to self-registration; password changes already enforced it.
+Since v1.13.1 the same policy also applies to users created by an admin and to self-registration; password changes already enforced it.
 
 ---
 
@@ -207,7 +207,7 @@ Since v1.13.0 the same policy also applies to users created by an admin and to s
    docker compose up -d
    ```
 
-3. **Password changed in the UI?** Since v1.13.0, `ADMIN_PASSWORD` is applied only when the admin is created or when `ADMIN_USERNAME`/`ADMIN_PASSWORD` change, so a password changed on the Profile page is kept across restarts and the old environment value no longer works.
+3. **Password changed in the UI?** Since v1.13.1, `ADMIN_PASSWORD` is applied only when the admin is created or when `ADMIN_USERNAME`/`ADMIN_PASSWORD` change, so a password changed on the Profile page is kept across restarts and the old environment value no longer works.
    - To reset it, set `ADMIN_PASSWORD` to a **new** value and run `docker compose up -d`. This also restores the admin role, re-activates the account if it was disabled and signs out its sessions.
    - On the first start after upgrading, a stored password that differs from `ADMIN_PASSWORD` is kept, with the warning `ADMIN_PASSWORD differs from the stored admin password; keeping the stored password because it was probably changed in the UI. …`. Change `ADMIN_PASSWORD` once more to force it.
    - Since v1.13.1, a changed `ADMIN_USERNAME` that another account already signs in with, or has as its email address, is not applied and nothing changes (log: `ADMIN_USERNAME "…" is not applied: another account already signs in with it or has it as its email address. …`). Sign in with the previous username, or give that account a different username or email address on the Users page first.
@@ -228,7 +228,7 @@ Since v1.13.0 the same policy also applies to users created by an admin and to s
 
 **Error:** *"Please sign in again before setting a password."*
 
-**Cause:** Since v1.13.0, an account without a password can add one only within 10 minutes of signing in.
+**Cause:** Since v1.13.1, an account without a password can add one only within 10 minutes of signing in.
 
 **Solution:** Sign out, sign in again with OAuth, and set the password right away on the Profile page.
 
@@ -263,7 +263,7 @@ Sign-in username "bob" of user 7 is also another account's username, email addre
 
 **Cause:** CPM checks the stored sign-in usernames on every start and reports, without changing anything:
 
-- **An email address other than the account's own.** Usually a username v1.13.0 generated from the email address (`alice+cpm@example.com` → `alice-cpm@example.com`, or `alice-2@example.com` after a collision), or the account's address before its email changed. Somebody else can own that address.
+- **An email address other than the account's own.** Usually a username the withdrawn v1.13.0 release generated from the email address (`alice+cpm@example.com` → `alice-cpm@example.com`, or `alice-2@example.com` after a collision), or the account's address before its email changed. Somebody else can own that address.
 - **A name that also reaches another account:** another account's username, email address or forward-auth portal name (the `<name>` of an email `<name>@localhost`), ignoring case.
 
 v1.13.0 logged the usernames it generated on startup as `Gave user <id> the sign-in username <username>`, but not those it generated on account creation or password and profile changes; this check covers both.
@@ -559,7 +559,7 @@ sudo chmod -R g+rw data/
 
 **Symptom:** After upgrading, a host-side backup or monitoring job gets `Permission denied` on `caddy-proxy-manager.db` (or its `-wal`/`-shm` files)
 
-**Cause:** Since v1.13.0, the web container removes the world permission bits from the database files whenever it opens the database, because they hold password hashes, session tokens and encrypted secrets. Owner and group bits are left unchanged.
+**Cause:** Since v1.13.1, the web container removes the world permission bits from the database files whenever it opens the database, because they hold password hashes, session tokens and encrypted secrets. Owner and group bits are left unchanged.
 
 **Solution:** Run the job as the files' owner, or give it the files' group (as in Option 3 above, with read access: `sudo chmod g+r data/caddy-proxy-manager.db*`). Adding world read access back does not last: it is removed again on the next start. If the container cannot change the mode, it logs `Could not restrict permissions on <file>: …` and keeps running.
 
@@ -797,7 +797,7 @@ Releases up to v1.12.0 print `[secret] Failed to decrypt stored secret …: HKDF
 
 Sensitive values are stored in the database encrypted at rest (`enc:v1:` prefix) using AES-256-GCM with a key derived from `SESSION_SECRET`. If `SESSION_SECRET` changes — for example after your environment variables were reset, or you generated a new secret — previously stored values can no longer be decrypted unless the old secret is in `SESSION_SECRET_PREVIOUS`.
 
-Since v1.13.0, the web container tries every stored secret at startup: values that `SESSION_SECRET_PREVIOUS` (or a public placeholder secret) decrypts are re-encrypted with the current `SESSION_SECRET`, values that no key decrypts are left as stored and listed in the log, and OAuth sign-in tokens that no key decrypts are cleared (`Cleared N stored OAuth sign-in token(s) that no key decrypts; …`), since CPM does not use them.
+Since v1.13.1, the web container tries every stored secret at startup: values that `SESSION_SECRET_PREVIOUS` (or a public placeholder secret) decrypts are re-encrypted with the current `SESSION_SECRET`, values that no key decrypts are left as stored and listed in the log, and OAuth sign-in tokens that no key decrypts are cleared (`Cleared N stored OAuth sign-in token(s) that no key decrypts; …`), since CPM does not use them.
 
 **Data stored encrypted with `SESSION_SECRET`:**
 
@@ -807,7 +807,7 @@ Since v1.13.0, the web container tries every stored secret at startup: values th
 - Instance API tokens (**Instances**)
 - Instance sync master token (**Settings → Instance Sync**)
 - Imported certificate private keys (**Certificates**)
-- CA private keys (**Certificates → CA / mTLS**), since v1.13.0
+- CA private keys (**Certificates → CA / mTLS**), since v1.13.1
 
 **Solutions:**
 
@@ -855,7 +855,7 @@ See [[Environment Variables Reference]] for `SESSION_SECRET`, `SESSION_SECRET_PR
 
 **Error:** *"The CA private key cannot be decrypted with the current SESSION_SECRET. Restore the previous secret via SESSION_SECRET_PREVIOUS or create a new CA."* in the **Issue Client Certificate** dialog
 
-**Cause:** Since v1.13.0, CA private keys are encrypted with `SESSION_SECRET`, and this CA's key was stored under a secret that is no longer configured.
+**Cause:** Since v1.13.1, CA private keys are encrypted with `SESSION_SECRET`, and this CA's key was stored under a secret that is no longer configured.
 
 **Solution:** Set `SESSION_SECRET_PREVIOUS` to the secret the key was stored with and run `docker compose up -d` (the key is then re-encrypted with the current secret), or create a new CA. Client certificates already issued keep working, because validating them only needs the CA certificate.
 
@@ -873,7 +873,7 @@ On an instance sync **slave**, *"This CA has no stored private key — cannot is
 [forward-auth] Rejected app.example.com:8443 because port 8443 is not listed in FORWARD_AUTH_ALLOWED_PORTS. If forward-auth protected sites are served on port 8443, add it to FORWARD_AUTH_ALLOWED_PORTS (comma-separated) and recreate the web container (docker compose up -d).
 ```
 
-**Cause:** Since v1.13.0, logins, redirects and sessions for protected sites on a port other than 80/443 are refused unless the port is listed in `FORWARD_AUTH_ALLOWED_PORTS`, because Caddy matches proxy hosts by hostname only. After upgrading, existing forward-auth sessions on such a port stop validating too.
+**Cause:** Since v1.13.1, logins, redirects and sessions for protected sites on a port other than 80/443 are refused unless the port is listed in `FORWARD_AUTH_ALLOWED_PORTS`, because Caddy matches proxy hosts by hostname only. After upgrading, existing forward-auth sessions on such a port stop validating too.
 
 **Solution:**
 ```bash
@@ -888,7 +888,7 @@ Then run `docker compose up -d`. See [[Environment Variables Reference]].
 
 **Symptom:** Portal logins fail with *"Too many login attempts. Please try again later."* for many users together, typically behind a CDN or another proxy in front of Caddy
 
-**Cause:** Since v1.13.0, the portal counts failures per client using the rightmost `X-Forwarded-For` entry and no longer trusts a client-sent `X-Real-IP`. Behind a CDN, that entry is the CDN edge, so users behind the same edge share one limit.
+**Cause:** Since v1.13.1, the portal counts failures per client using the rightmost `X-Forwarded-For` entry and no longer trusts a client-sent `X-Real-IP`. Behind a CDN, that entry is the CDN edge, so users behind the same edge share one limit.
 
 **Solution:**
 - Behind a CDN, set `TRUSTED_CLIENT_IP_HEADER` to the CDN's client IP header (e.g. `cf-connecting-ip`) and run `docker compose up -d`, but **only** if the origin accepts connections from the CDN alone; otherwise clients can forge the header.
@@ -901,7 +901,7 @@ See [[Feature Guide Forward Auth#portal-login-rate-limits]].
 
 ## Instance Sync Issues
 
-Sync errors appear on the master under **Settings → Instance Sync** for each slave; slaves configured with `INSTANCE_SLAVES` report them in the master's log. See [[Feature Guide Instance Sync]] for sealed sync and sync key pinning (since v1.13.0).
+Sync errors appear on the master under **Settings → Instance Sync** for each slave; slaves configured with `INSTANCE_SLAVES` report them in the master's log. See [[Feature Guide Instance Sync]] for sealed sync and sync key pinning (since v1.13.1).
 
 ### Slave Sync Key Changed
 
@@ -925,7 +925,7 @@ For a slave pinned with `syncPublicKey` or `syncKeyId` in `INSTANCE_SLAVES`, the
 
 **Error:** *"Sync timed out"*
 
-**Cause:** Since v1.13.0, the master stops a sync request after `INSTANCE_SYNC_TIMEOUT_MS` (default 60 seconds), which covers the upload and the slave's apply including its Caddy reload. The slave may still finish applying the configuration.
+**Cause:** Since v1.13.1, the master stops a sync request after `INSTANCE_SYNC_TIMEOUT_MS` (default 60 seconds), which covers the upload and the slave's apply including its Caddy reload. The slave may still finish applying the configuration.
 
 **Solution:** Check the slave's logs and reachability. For large configurations or slow slaves, raise `INSTANCE_SYNC_TIMEOUT_MS` on the master (at most `300000`) and run `docker compose up -d`.
 
@@ -935,7 +935,7 @@ For a slave pinned with `syncPublicKey` or `syncKeyId` in `INSTANCE_SLAVES`, the
 
 **Error:** *"Sync key request failed with HTTP <status>"*, *"Slave returned an invalid sync key"* or *"Slave did not acknowledge the sync (unexpected response)"*
 
-**Cause:** Before every sync the master fetches the slave's sync key with `GET /api/instances/sync` (since v1.13.0), and it does not follow redirects.
+**Cause:** Before every sync the master fetches the slave's sync key with `GET /api/instances/sync` (since v1.13.1), and it does not follow redirects.
 
 | Error | Usual cause |
 |-------|-------------|
@@ -971,7 +971,7 @@ For a slave pinned with `syncPublicKey` or `syncKeyId` in `INSTANCE_SLAVES`, the
 
 (or the same for `proxy host "<name>" (<domains>)`), or saving a host or the WAF settings is rejected with `waf.custom_directives contains N line(s) that will be dropped and never sent to Caddy: …`
 
-**Cause:** Directives outside the allowed set (such as `Include`) were never sent to Caddy. Since v1.13.0, rules that could read files, run programs or switch the WAF off (for example `@pmFromFile`, `@inspectFile`, `@validateSchema`, `setenv`, `ctl:ruleEngine`), lines Coraza cannot parse, directives continued over several lines with a trailing `\`, and rules reusing the `id:` of an earlier rule are left out as well. When one rule of a chain is dropped, the whole chain is dropped. Rules stored by older versions are kept but only reported in the log (with the source they come from); a save is rejected only for lines it newly drops.
+**Cause:** Directives outside the allowed set (such as `Include`) were never sent to Caddy. Since v1.13.1, rules that could read files, run programs or switch the WAF off (for example `@pmFromFile`, `@inspectFile`, `@validateSchema`, `setenv`, `ctl:ruleEngine`), lines Coraza cannot parse, directives continued over several lines with a trailing `\`, and rules reusing the `id:` of an earlier rule are left out as well. When one rule of a chain is dropped, the whole chain is dropped. Rules stored by older versions are kept but only reported in the log (with the source they come from); a save is rejected only for lines it newly drops.
 
 **Solution:** Rewrite or remove each listed line according to its reason, write each directive on one line, and give every rule a unique `id:`. See [[Feature Guide WAF]] for the full list of rules.
 

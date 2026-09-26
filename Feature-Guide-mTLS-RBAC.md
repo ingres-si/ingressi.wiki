@@ -56,7 +56,7 @@ On the **Certificates → CA / mTLS** tab:
 1. Generate a CA if you haven't already.
 2. Issue client certificates for your users/services.
 
-With [[Feature Guide Instance Sync]], issue certificates on the master. Since v1.13.0, CA private keys are not synced. Slaves enforce mTLS with the synced CA and client certificates, but cannot issue new ones.
+With [[Feature Guide Instance Sync]], issue certificates on the master. Since v1.13.1, CA private keys are not synced. Slaves enforce mTLS with the synced CA and client certificates, but cannot issue new ones.
 
 ### 2. Create roles
 
@@ -138,7 +138,7 @@ CPM supports two trust models for mTLS on a proxy host:
 
 Select individual certificates or roles. CPM derives the CAs automatically and pins to the selected leaf certificates. This is more restrictive — only the explicitly selected certificates pass the TLS handshake.
 
-Since v1.13.0, hosts get separate TLS client-authentication policies when their trusted CAs or their pinned certificates differ. Two hosts that pin different certificates from the same CA therefore each accept only their own certificates in the handshake. In v1.12.0 and earlier, hosts with the same CA set shared one policy, which trusted the certificates pinned by all of them.
+Since v1.13.1, hosts get separate TLS client-authentication policies when their trusted CAs or their pinned certificates differ. Two hosts that pin different certificates from the same CA therefore each accept only their own certificates in the handshake. In v1.12.0 and earlier, hosts with the same CA set shared one policy, which trusted the certificates pinned by all of them.
 
 ### CA-based trust (legacy model)
 

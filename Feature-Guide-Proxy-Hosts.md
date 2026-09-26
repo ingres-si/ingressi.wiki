@@ -137,7 +137,7 @@ The host dialog can also serve responses you write yourself:
 
 Global fallback error pages are configured under **Settings → Error Pages**, and the response for unknown hosts and direct IP access under **Settings → Default Response**.
 
-**Placeholders (since v1.13.0):** in error page bodies and content types (per host and global), path block bodies, and the default response body, headers and redirect URL, Caddy request placeholders such as `{http.request.uri}` and `{http.request.host}` are still expanded, while host placeholders (`{env.*}`, `{system.*}` and `{file.*}`) are sent literally, exactly as written. For example, a default response redirect URL of `https://{env.PRIMARY_DOMAIN}{http.request.uri}` now sends `{env.PRIMARY_DOMAIN}` as text; write the host name out instead: `https://www.example.com{http.request.uri}`.
+**Placeholders (since v1.13.1):** in error page bodies and content types (per host and global), path block bodies, and the default response body, headers and redirect URL, Caddy request placeholders such as `{http.request.uri}` and `{http.request.host}` are still expanded, while host placeholders (`{env.*}`, `{system.*}` and `{file.*}`) are sent literally, exactly as written. For example, a default response redirect URL of `https://{env.PRIMARY_DOMAIN}{http.request.uri}` now sends `{env.PRIMARY_DOMAIN}` as text; write the host name out instead: `https://www.example.com{http.request.uri}`.
 
 Per-host **Redirects** take no placeholders at all: CPM removes every `{…}` from **From Path** and **To URL / Path** when the host is saved, as older releases did. A target of `https://www.example.com{http.request.uri}` is stored as `https://www.example.com`.
 
@@ -251,7 +251,7 @@ Checks:
 
 ### `{env.…}` or `{file.…}` shows up literally in a response
 
-Since v1.13.0, host placeholders in error pages, path block bodies and the default response (body, headers and redirect URL) are not expanded (see [Error Pages, Path Blocks and Redirects](#error-pages-path-blocks-and-redirects)). Replace them with the literal value. Request placeholders such as `{http.request.uri}` still work there. Per-host redirect targets drop every `{…}` placeholder when the host is saved.
+Since v1.13.1, host placeholders in error pages, path block bodies and the default response (body, headers and redirect URL) are not expanded (see [Error Pages, Path Blocks and Redirects](#error-pages-path-blocks-and-redirects)). Replace them with the literal value. Request placeholders such as `{http.request.uri}` still work there. Per-host redirect targets drop every `{…}` placeholder when the host is saved.
 
 ### Search results look stale
 
