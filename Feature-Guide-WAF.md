@@ -11,7 +11,8 @@ Web Application Firewall powered by [Coraza](https://coraza.io/) with optional [
 5. [Rule Suppression](#rule-suppression)
 6. [Request Body Limits](#request-body-limits)
 7. [Custom Directives](#custom-directives)
-8. [Troubleshooting](#troubleshooting)
+8. [CRS Anomaly Scoring](#crs-anomaly-scoring-why-a-rule-can-log-critical-but-not-block)
+9. [Troubleshooting](#troubleshooting)
 
 ---
 
@@ -198,7 +199,52 @@ SecRuleRemoveByTag "attack-xss"
 SecRule REQUEST_HEADERS:User-Agent "@contains badbot" "id:9002,phase:1,deny,status:403,log"
 ```
 
+**Block access to sensitive files (`.env`, `.git`, `wp-config.php`, etc.):**
+```
+SecRule REQUEST_URI "@rx (?i)(?:^|/)(?:\.env|\.git|\.htaccess|\.htpasswd|\.bash_history|wp-config\.php|id_rsa|etc/passwd|etc/shadow)(?:/|$|[?#])" "id:9003,phase:1,deny,status:403,msg:'Blocked Restricted File',log"
+```
+This uses an anchored regex so it only blocks the exact files. Do not wrap the
+argument in square brackets and do not use `@pm` here: `@pm` matches
+case-insensitive **substrings**, so `.env` also blocks innocent paths like
+`/docs/.envelope`, and wrapping it in `[...]` makes Coraza fail to compile the
+rule.
+
 Quick Templates are available in the UI (click **Quick Templates** in the Settings tab).
+
+---
+
+## CRS Anomaly Scoring: Why a Rule Can Log CRITICAL but Not Block
+
+OWASP CRS rules generally carry the `block` action, but the CRS runs in
+**anomaly scoring mode** by default. This means `block` does not reject the
+request on its own: the rule matches, sets an anomaly-score increment, and an
+_end-of-request_ rule (949110 / 949111) only denies when the cumulative
+inbound anomaly score crosses a threshold (default **5**). A rule marked
+`severity: CRITICAL` contributes the most points, but a single hit below the
+threshold still passes.
+
+That is why a rule such as **930130 (Restricted File Access Attempt)** can
+appear in **WAF → Events** as `CRITICAL` while the request still goes through.
+It is expected CRS behaviour, not a CPM bug and not an ordering problem.
+
+To force a specific CRS rule to hard-block regardless of the threshold, add a
+custom directive with an explicit `deny,status:403` action instead of relying
+on the rule's `block`. A self-contained rule that does not depend on the CRS
+set looks like this:
+
+```
+SecRule REQUEST_URI "@rx (?i)(?:^|/)(?:\.env|\.git|\.htaccess|\.htpasswd|\.bash_history|wp-config\.php|id_rsa|etc/passwd|etc/shadow)(?:/|$|[?#])" "id:9003,phase:1,deny,status:403,msg:'Blocked Restricted File',log"
+```
+
+The standalone `deny` bypasses the anomaly threshold. Make sure the host WAF
+engine **Mode** is `On` (not `DetectionOnly`): `DetectionOnly` swallows even an
+explicit `deny` and only logs.
+
+> Coraza refuses to compile a rule it cannot parse, so a malformed custom
+> directive makes Caddy reject the *entire* config and every host stops picking
+> up changes. CPM warns about directives it would drop (see the inline message
+> at save time), but it cannot validate SecLang syntax, so always test a new
+> rule before relying on it.
 
 ---
 
@@ -210,6 +256,15 @@ The WAF's request body limit is almost always the cause. Raise **Max body
 size** under **Request Body Limits** (globally, or on the affected host), or
 switch the over-limit action to **Process partial**. See
 [Request Body Limits](#request-body-limits).
+
+### A rule logs CRITICAL but the request still goes through
+
+This is usually CRS **anomaly scoring**, not a misconfiguration: a single rule
+match below the inbound anomaly threshold (default 5) only logs. See
+[CRS Anomaly Scoring](#crs-anomaly-scoring-why-a-rule-can-log-critical-but-not-block).
+To hard-block a specific rule, add a standalone `deny,status:403` rule as
+shown there, and confirm the WAF engine **Mode** is `On` rather than
+`DetectionOnly`.
 
 ### Requests blocked that shouldn't be
 

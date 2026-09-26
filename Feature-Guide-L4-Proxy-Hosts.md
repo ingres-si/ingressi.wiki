@@ -39,6 +39,8 @@ Common uses:
    - **Upstreams** — one or more `host:port` destinations (e.g. `db.internal:3306`)
 4. Click **Save**
 
+> **Reserved ports:** ports **80**, **443** and **2019** cannot be used for L4 proxy hosts. CPM's Caddy listens on 80/443 for regular HTTP/HTTPS proxy hosts and on 2019 for the admin API; a second L4 listener on the same port would silently split connections between the two listeners (Caddy sets `SO_REUSEPORT`), causing intermittent handshake failures. The UI and API reject these ports. This also means L4 SNI passthrough for additional hostnames must use a **different** public port (e.g. `:8443`) — Caddy cannot share port 443 between its HTTP app and an independent layer4 server.
+
 After saving, a banner appears prompting you to **Apply Port Changes**. This updates the Docker port mappings so Caddy can accept traffic on the configured ports.
 
 ---
@@ -142,7 +144,7 @@ When you create, edit, or delete an L4 proxy host, a **banner** appears at the t
 
 ### TLS SNI Routing
 
-Route multiple TLS services on port 443 by hostname:
+Route multiple TLS services by hostname (SNI). Note the listen address uses a dedicated port — port 443 itself belongs to CPM's HTTP/HTTPS proxy hosts and cannot be shared with an L4 host (see [Reserved ports](#create-an-l4-proxy-host)):
 
 - **Name:** Mail TLS
 - **Protocol:** TCP
@@ -162,6 +164,10 @@ Make sure you clicked **Apply Port Changes** after saving. The banner at the top
 ### "Address already in use" error
 
 Another service is already listening on the configured port. Choose a different listen address or stop the conflicting service.
+
+### "Port 80/443/2019 is reserved" error
+
+These ports are bound by CPM's own Caddy listeners (HTTP/HTTPS proxy hosts on 80/443, admin API on 2019) and cannot be used for L4 proxy hosts. This restriction exists because Caddy sets `SO_REUSEPORT` on every listener, so a conflicting L4 bind would *not* fail loudly — instead connections would be silently split between the two listeners and about half of all TLS handshakes would fail. Use a different port (e.g. `:8443` for TLS SNI passthrough). L4 hosts created before this restriction may still exist; they are skipped during config generation until their listen address is changed.
 
 ### UDP traffic not reaching upstreams
 
