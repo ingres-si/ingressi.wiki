@@ -284,6 +284,17 @@ Same semantics as the other forward-auth modes:
 
 ---
 
+## Identity Headers
+
+On each request it lets through, the Forward Auth Portal passes the user to the upstream in these headers:
+
+| Header | Value |
+|--------|-------|
+| `X-CPM-User-Id` | The account's id. It does not change, so key users on it. |
+| `X-CPM-User` | The sign-in username, or the email address for an account without one. CPM keeps it from belonging to two accounts, but an administrator can change it. Up to v1.13.1 it was the display name, which users, OAuth providers and `ADMIN_USERNAME` choose and which is not unique. |
+| `X-CPM-Email` | The email address. |
+| `X-CPM-Groups` | The user's group names, comma-separated. |
+
 ## Identity Header Stripping
 
 Each forward-auth mode deletes client-supplied copies of the identity headers it forwards before any handler that reaches the upstream. This applies to protected, excluded, catch-all and location routes alike, so a client cannot forge an identity:
@@ -297,7 +308,7 @@ Each forward-auth mode deletes client-supplied copies of the identity headers it
 Since v1.13.1:
 
 - **Underscore spellings.** Each header is removed in every mix of `-` and `_` (`X-CPM-User`, `X_CPM_User`, `X_CPM-User`, …). Caddy treats `-` and `_` as different characters, but CGI/WSGI-style upstreams fold both into the same variable (`HTTP_X_CPM_USER`), so they could otherwise read a forged `X_CPM_User` as the real header.
-- **Client credentials are kept.** For Authentik and generic forward auth, `Authorization`, `Proxy-Authorization` and `Cookie` are never stripped before authentication, even when they are listed as copy headers. They carry the client's own credentials, which excluded paths, access-list basic auth and the auth server itself may need. On protected routes, a value the auth server returns still replaces them.
+- **Client credentials are kept.** For Authentik and generic forward auth, `Authorization`, `Proxy-Authorization` and `Cookie` are never stripped before authentication, even when they are listed as copy headers. They carry the client's own credentials, which excluded paths, access-list basic auth and the auth server itself may need. On protected routes, one listed as a copy header is replaced by the auth server's value, or, since v1.13.2, removed when the auth server returns none (v1.13.0 and v1.13.1 passed the client's value on to the upstream). On excluded paths and API bypass routes the client's credentials reach the upstream unchanged.
 - Authentik copy header names that are not valid header names are ignored, as in the generic mode.
 
 ---

@@ -115,6 +115,7 @@ Since v1.13.1, CPM replaces credentials with `[redacted]` before it stores an ev
 
 - the values of these request and response headers: `Authorization`, `Proxy-Authorization`, `Cookie`, `Set-Cookie`, `X-API-Key`, `X-Auth-Token`, `X-CPM-Forward-Auth-Proof`, `X-Plex-Token`, `X-Emby-Token`, `X-Emby-Authorization`, `X-MediaBrowser-Token`, `Private-Token` and `X-Vault-Token`
 - cookie and credential-header values that a rule message echoes, such as the CRS's `Matched Data: … found within REQUEST_COOKIES:session: …`
+- since v1.13.2: the values of other headers, query parameters and form fields whose names contain a credential word (`token`, `key`, `apikey`, `secret`, `password`, `pwd`, `pass`, `auth`, `session`, `sid`, `sig`, `signature`, `jwt`, `code`, `credential`), e.g. `X-Access-Token` or `api_key`, in the stored request URI and in rule messages (`ARGS:password`, or a `REQUEST_URI` a rule echoes)
 
 Other headers and the request URI, query string included, are stored unchanged. The **Request**, **Response** and **Matches** tabs, the **Raw JSON** section and the **Rule Message** field of the event detail, and `/api/waf-events` all show the redacted copy. Events stored before the upgrade are not scrubbed; they are deleted when the analytics retention expires (30 days by default, set with `CLICKHOUSE_RETENTION_DAYS`; see [[Feature Guide Analytics]]).
 
@@ -200,10 +201,16 @@ SecRule REMOTE_ADDR "@ipMatch 1.2.3.4" "id:9000,phase:1,allow,nolog,msg:'Allow I
 
 **Skip the OWASP CRS for a path:**
 ```
-SecRule REQUEST_URI "@beginsWith /api/" "id:9001,phase:1,pass,nolog,ctl:ruleRemoveByTag=OWASP_CRS"
+SecRule REQUEST_FILENAME "@rx \A/api/(?:[^.]|\.[^.])*\.?\z" "id:9001,phase:1,pass,nolog,ctl:ruleRemoveByTag=OWASP_CRS"
 ```
 This removes the CRS rules for the rest of the request, including the phase 2
-anomaly check (949110) that blocks. Your own custom rules still apply. You
+anomaly check (949110) that blocks. It matches the decoded path and skips
+nothing for a path containing `..`: the v1.13.0/v1.13.1 template
+(`SecRule REQUEST_URI "@beginsWith /api/" …`) matched the raw URI, so
+`/api/../index.php` or `/api/%2e%2e/index.php` turned the CRS off for a path the
+upstream resolves outside `/api/`. Replace stored copies of it. Keep `\A` and
+`\z`: Coraza's `@rx` is multi-line, so `^` and `$` would also match at a
+decoded `%0a`. Your own custom rules still apply. You
 cannot switch the whole WAF off for a path: `ctl:ruleEngine=Off` is dropped.
 
 **Skip the CRS XSS rules:**

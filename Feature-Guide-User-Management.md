@@ -312,7 +312,7 @@ Profile, password and account changes go through CPM's own routes (the Profile p
 - `/api/auth/verify-password`
 - `/api/auth/is-username-available`
 
-Among other things, users can no longer rename themselves this way. Their name feeds the forward-auth `X-CPM-User` header.
+Among other things, users can no longer rename themselves this way. (Up to v1.13.1 their name fed the forward-auth `X-CPM-User` header; since v1.13.2 that header carries the sign-in username, or the email address for an account without one.)
 
 ---
 
