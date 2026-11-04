@@ -53,6 +53,7 @@ CPM supports 21 DNS providers via a pluggable registry. Credentials for password
 | **Linode (Akamai)** | `api_token` | |
 | **Njalla** | `api_token` | |
 | **netcup** | `customer_number`, `api_key`, `api_password` | CCP API (Webspace → API) |
+| **PowerDNS** | `server_url`, `api_token`, `server_id` (optional) | Authoritative Server HTTP API; `server_id` defaults to `localhost` |
 | **Spaceship** | `api_key`, `api_secret` | |
 | **deSEC** | `token` | |
 | **Dynu** | `api_token` | |
@@ -197,6 +198,12 @@ your-cloudflare-api-token
 1. Go to [Linode Cloud Manager → API Tokens](https://cloud.linode.com/profile/tokens)
 2. Create a Personal Access Token with Domains read/write
 3. Paste into CPM
+
+### PowerDNS
+
+1. Enable the API on your PowerDNS Authoritative Server (`api=yes`, `api-key=...`, and `webserver=yes`)
+2. Enter the API base URL as **Server URL** (for example `https://powerdns.example.net:8081`) and the key as **API Key**
+3. Leave **Server ID** empty unless your server ID is not `localhost`
 
 ### Spaceship
 
